@@ -735,7 +735,7 @@ function askName() {
   const bg = sheet(`<h2>이름을 알려 주세요</h2>
     <p class="hint" style="margin-top:6px">친구들이 알아볼 수 있는 이름이면 돼요. 이미 찍었다면 아래에서 내 이름을 눌러 이어서 고쳐요.</p>
     ${others.length ? `<div class="pick">${others.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
-    <input class="in" id="nameIn" maxlength="20" placeholder="예) 정의" style="margin-top:14px" value="${esc(myName)}">
+    <input class="in" id="nameIn" maxlength="20" placeholder="이름을 입력하세요" style="margin-top:14px" value="${esc(myName)}">
     <button class="btn accent" id="nameOk">확인</button>`);
   const input = bg.querySelector('#nameIn');
   setTimeout(() => input.focus(), 50);
@@ -1084,19 +1084,24 @@ function renderMid() {
   $('stLabel').innerHTML = cur ? `${lineBadges(cur)} <b>${esc(cur)}</b>` : '<span class="ph">내 출발역 고르기</span>';
   $('stOpen').classList.toggle('hidden', !!cur);
   const r = midResult();
-  const stationOf = n => { const p = room.people.find(x => x.name === n); return p && p.from ? findStation(p.from) : null; };
+  const rawOf = n => { const p = room.people.find(x => x.name === n); return p && p.from ? p.from : ''; };
+  const stationOf = n => findStation(rawOf(n));
 
-  // ① 출발역 명단
+  // ① 출발역 명단 (목록에 없는 지역은 그대로 보여 주고 계산에서만 뺀다)
   const names = room.people.map(p => p.name);
   if (myName && !names.includes(myName)) names.push(myName);
-  const order = names.slice().sort((a, b) => (b === myName) - (a === myName) || (!!stationOf(b)) - (!!stationOf(a)));
-  let html = `<div class="who-head"><span>출발역 <b>${r.ppl.length}</b>/${names.length || 0}명 적음</span>${r.ppl.length < 2 ? '<span>2명부터 추천해요</span>' : ''}</div>`;
+  const order = names.slice().sort((a, b) => (b === myName) - (a === myName) || (!!stationOf(b)) - (!!stationOf(a)) || (!!rawOf(b)) - (!!rawOf(a)));
+  const written = names.filter(n => rawOf(n)).length, outside = written - r.ppl.length;
+  let html = `<div class="who-head"><span>출발역 <b>${written}</b>/${names.length || 0}명 적음${outside ? ` · 지방 ${outside}명은 계산 제외` : ''}</span>${r.ppl.length < 2 ? '<span>2명부터 추천해요</span>' : ''}</div>`;
   if (names.length) {
     html += `<div class="who-list">${order.map(n => {
-      const st = stationOf(n), self = n === myName;
+      const st = stationOf(n), raw = rawOf(n), self = n === myName;
+      const where = st ? `${lineBadges(st)} <b>${esc(st)}</b>`
+        : raw ? `<b>${esc(raw)}</b> <span class="ph">· 지방 출발 · 계산 제외</span>`
+        : '<span class="ph">아직 안 적었어요</span>';
       return `<div class="who-row ${self ? 'self' : ''}"><span class="nm">${esc(n)}${self ? ' <span style="color:var(--sub);font-weight:500">(나)</span>' : ''}</span>
-        <span class="stn">${st ? `${lineBadges(st)} <b>${esc(st)}</b>` : '<span class="ph">아직 안 적었어요</span>'}</span>
-        ${self && st ? '<button class="chg" data-pick>변경</button>' : ''}</div>`;
+        <span class="stn">${where}</span>
+        ${self && raw ? '<button class="chg" data-pick>변경</button>' : ''}</div>`;
     }).join('')}</div>`;
   }
 
