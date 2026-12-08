@@ -1121,45 +1121,90 @@ function renderMid() {
   $('mid').innerHTML = html;
 }
 
-// 간이 지도: 위경도를 km 평면으로 바꿔 상자에 맞춘다. 배경 점 = 주변 지하철역.
+// 글자 겹침 피하기: 점 주변 위·아래·오른쪽·왼쪽 중 비어 있는 자리에 이름표를 놓는다.
+function labelW(t, fs) { let w = 0; for (const ch of t) w += /[ -~]/.test(ch) ? fs * 0.6 : fs; return w; }
+function labeler(W, H) {
+  const boxes = [];
+  const hit = (x, y, w, h) => boxes.some(b => x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]);
+  return {
+    mark(x, y, rad) { boxes.push([x - rad, y - rad, rad * 2, rad * 2]); },
+    place(x, y, rad, t1, t2) {
+      const w = Math.max(labelW(t1, 11), labelW(t2, 9.5)) + 6, h = 26;
+      const c = [[x - w / 2, y - rad - h - 1], [x - w / 2, y + rad + 2], [x + rad + 4, y - h / 2], [x - rad - 4 - w, y - h / 2]];
+      for (const [bx, by] of c) {
+        if (bx < 2 || by < 2 || bx + w > W - 2 || by + h > H - 2 || hit(bx, by, w, h)) continue;
+        boxes.push([bx, by, w, h]); return [bx + w / 2, by];
+      }
+      const [bx, by] = c[0]; boxes.push([bx, by, w, h]); return [Math.min(Math.max(bx + w / 2, w / 2), W - w / 2), Math.max(2, by)];
+    }
+  };
+}
+const svgLabel = (x, y, t1, t2, col) =>
+  `<text x="${x}" y="${y + 11}" font-size="11" font-weight="700" text-anchor="middle" fill="${col || '#1d1b16'}" paint-order="stroke" stroke="#f8f6f1" stroke-width="3">${esc(t1)}</text>`
+  + (t2 ? `<text x="${x}" y="${y + 23}" font-size="9.5" text-anchor="middle" fill="#6f6a60" paint-order="stroke" stroke="#f8f6f1" stroke-width="3">${esc(t2)}</text>` : '');
+const groupBySt = r => { const g = new Map(); r.ppl.forEach(p => { if (!g.has(p.st)) g.set(p.st, []); g.get(p.st).push(p.name); }); return g; };
+const namesLbl = ns => ns.length > 2 ? ns.slice(0, 2).join('·') + ' 외' + (ns.length - 2) : ns.join('·');
+const stColor = st => LINE_META[(STATION_LINES.get(st) || ['1'])[0]][1];
+
+// 간이 지도: 가까운 사람 위주로 확대하고, 멀리 있는 사람은 가장자리 화살표 + 거리로 방향만 보여 준다.
 function midMap(r, hub) {
-  const W = 340, H = 240, PAD = 34;
+  const W = 340, H = 300, PAD = 30, EDGE = 16;
   const toXY = ([lat, lng]) => [lng * 88.2, -lat * 111];
-  const pts = r.ppl.map(p => toXY(STATIONS.get(p.st))).concat(r.hubs.map(h => toXY(STATIONS.get(h.name))));
+  const H0 = STATIONS.get(hub.name);
+  const groups = groupBySt(r);
+  const dist = st => km(STATIONS.get(st), H0);
+  const sts = [...groups.keys()];
+  const ds = sts.map(dist).sort((a, b) => a - b);
+  const limit = Math.max(14, ds[Math.floor((ds.length - 1) / 2)] * 1.8); // 가운데값의 1.8배(최소 14km) 안쪽만 지도에
+  const core = sts.filter(st => dist(st) <= limit), far = sts.filter(st => dist(st) > limit);
+  const pts = core.map(st => toXY(STATIONS.get(st))).concat(r.hubs.map(h => toXY(STATIONS.get(h.name))));
+  { const [hx, hy] = toXY(H0), m = far.length ? 6 : 2.5; pts.push([hx - m, hy - m], [hx + m, hy + m]); } // 추천 장소가 가장자리에 붙지 않게 여백
   let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0]));
   let y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
-  const minSpan = 6; // km
-  if (x1 - x0 < minSpan) { const c = (x0 + x1) / 2; x0 = c - minSpan / 2; x1 = c + minSpan / 2; }
-  if (y1 - y0 < minSpan * H / W) { const c = (y0 + y1) / 2; y0 = c - minSpan * H / W / 2; y1 = c + minSpan * H / W / 2; }
+  const span = 9;
+  if (x1 - x0 < span) { const c = (x0 + x1) / 2; x0 = c - span / 2; x1 = c + span / 2; }
+  if (y1 - y0 < span * H / W) { const c = (y0 + y1) / 2; y0 = c - span * H / W / 2; y1 = c + span * H / W / 2; }
   const k = Math.min((W - PAD * 2) / (x1 - x0), (H - PAD * 2) / (y1 - y0));
   const ox = (W - (x1 - x0) * k) / 2, oy = (H - (y1 - y0) * k) / 2;
   const P = ll => { const [x, y] = toXY(ll); return [ox + (x - x0) * k, oy + (y - y0) * k]; };
-  const inBox = ([x, y]) => x > -5 && x < W + 5 && y > -5 && y < H + 5;
+  const L = labeler(W, H);
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="출발역과 추천 장소 지도">`;
-  STATIONS.forEach(ll => { const q = P(ll); if (inBox(q)) svg += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="1.6" fill="#d8d2c6"/>`; });
-  const hp = P(STATIONS.get(hub.name));
-  // 사람 → 추천 장소 점선
-  const groups = new Map();
-  r.ppl.forEach(p => { if (!groups.has(p.st)) groups.set(p.st, []); groups.get(p.st).push(p.name); });
-  groups.forEach((ns, st) => { const q = P(STATIONS.get(st)); svg += `<line x1="${q[0]}" y1="${q[1]}" x2="${hp[0]}" y2="${hp[1]}" stroke="#1d1b16" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="4 4"/>`; });
-  // 다른 추천 후보
-  r.hubs.forEach((h, i) => { if (h === hub) return; const q = P(STATIONS.get(h.name));
-    svg += `<g data-hub="${i}" style="cursor:pointer"><circle cx="${q[0]}" cy="${q[1]}" r="7" fill="#fff" stroke="#1d1b16" stroke-width="1.5"/><text x="${q[0]}" y="${q[1] + 3.5}" font-size="9" font-weight="800" text-anchor="middle">${i + 1}</text></g>`; });
-  // 사람 점
-  groups.forEach((ns, st) => {
-    const q = P(STATIONS.get(st)), line = (STATION_LINES.get(st) || ['1'])[0], col = LINE_META[line][1];
-    const lbl = esc(ns.length > 2 ? ns.slice(0, 2).join('·') + ' 외' + (ns.length - 2) : ns.join('·'));
-    const ty = q[1] < 30 ? q[1] + 20 : q[1] - 11;
-    svg += `<circle cx="${q[0]}" cy="${q[1]}" r="6.5" fill="${col}" stroke="#fff" stroke-width="2"/>`
-      + `<text x="${q[0]}" y="${ty}" font-size="11" font-weight="700" text-anchor="middle" fill="#1d1b16" paint-order="stroke" stroke="#f8f6f1" stroke-width="3">${lbl}</text>`
-      + `<text x="${q[0]}" y="${ty + (q[1] < 30 ? 12 : -12)}" font-size="9.5" text-anchor="middle" fill="#6f6a60" paint-order="stroke" stroke="#f8f6f1" stroke-width="3">${esc(st)}</text>`;
+  STATIONS.forEach(ll => { const q = P(ll); if (q[0] > 0 && q[0] < W && q[1] > 0 && q[1] < H) svg += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="1.6" fill="#d8d2c6"/>`; });
+  const hp = P(H0); L.mark(hp[0], hp[1], 12);
+  const hubLbl = L.place(hp[0], hp[1], 12, hub.name, '');
+  const marks = [];
+  core.forEach(st => { const q = P(STATIONS.get(st)); marks.push({ st, q, far: false }); });
+  far.forEach(st => { // 추천 장소에서 그 사람 쪽으로 뻗은 선이 상자 가장자리와 만나는 점
+    const q = P(STATIONS.get(st)); const dx = q[0] - hp[0], dy = q[1] - hp[1];
+    const tx = dx > 0 ? (W - EDGE - hp[0]) / dx : dx < 0 ? (EDGE - hp[0]) / dx : Infinity;
+    const ty = dy > 0 ? (H - EDGE - hp[1]) / dy : dy < 0 ? (EDGE - hp[1]) / dy : Infinity;
+    const t = Math.min(tx, ty); marks.push({ st, q: [hp[0] + dx * t, hp[1] + dy * t], far: true, ang: Math.atan2(dy, dx) });
   });
-  // 선택한 추천 장소
-  const hy = hp[1] > H - 30 ? hp[1] - 16 : hp[1] + 24;
-  svg += `<circle cx="${hp[0]}" cy="${hp[1]}" r="11" fill="#ff6b3d" stroke="#fff" stroke-width="2.5"/><text x="${hp[0]}" y="${hp[1] + 4}" font-size="11" text-anchor="middle">★</text>`
-    + `<text x="${hp[0]}" y="${hy}" font-size="12.5" font-weight="800" text-anchor="middle" fill="#c2410c" paint-order="stroke" stroke="#f8f6f1" stroke-width="4">${esc(hub.name)}</text>`;
+  marks.forEach(m => svg += `<line x1="${m.q[0]}" y1="${m.q[1]}" x2="${hp[0]}" y2="${hp[1]}" stroke="#1d1b16" stroke-opacity=".3" stroke-width="1.5" stroke-dasharray="4 4"/>`);
+  r.hubs.forEach((h, i) => { if (h === hub) return; const q = P(STATIONS.get(h.name)); L.mark(q[0], q[1], 7);
+    svg += `<g data-hub="${i}" style="cursor:pointer"><circle cx="${q[0]}" cy="${q[1]}" r="7" fill="#fff" stroke="#1d1b16" stroke-width="1.5"/><text x="${q[0]}" y="${q[1] + 3.5}" font-size="9" font-weight="800" text-anchor="middle">${i + 1}</text></g>`; });
+  marks.forEach(m => L.mark(m.q[0], m.q[1], 7));
+  marks.forEach(m => {
+    const col = stColor(m.st), ns = groups.get(m.st);
+    if (m.far) {
+      const a = m.ang, [x, y] = m.q, s = 7;
+      const tri = [[x + Math.cos(a) * s, y + Math.sin(a) * s], [x + Math.cos(a + 2.4) * s, y + Math.sin(a + 2.4) * s], [x + Math.cos(a - 2.4) * s, y + Math.sin(a - 2.4) * s]];
+      svg += `<polygon points="${tri.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="${col}" stroke="#fff" stroke-width="1.5"/>`;
+      const [lx, ly] = L.place(x, y, 8, namesLbl(ns), `${m.st} · ${Math.round(dist(m.st))}km 밖`);
+      svg += svgLabel(lx, ly, namesLbl(ns), `${m.st} · ${Math.round(dist(m.st))}km 밖`);
+    } else {
+      svg += `<circle cx="${m.q[0]}" cy="${m.q[1]}" r="6.5" fill="${col}" stroke="#fff" stroke-width="2"/>`;
+      const [lx, ly] = L.place(m.q[0], m.q[1], 7, namesLbl(ns), m.st);
+      svg += svgLabel(lx, ly, namesLbl(ns), m.st);
+    }
+  });
+  svg += `<circle cx="${hp[0]}" cy="${hp[1]}" r="11" fill="#ff6b3d" stroke="#fff" stroke-width="2.5"/><text x="${hp[0]}" y="${hp[1] + 4}" font-size="11" text-anchor="middle">★</text>`;
+  const [hx, hy] = hubLbl;
+  svg += `<text x="${hx}" y="${hy + 13}" font-size="12.5" font-weight="800" text-anchor="middle" fill="#c2410c" paint-order="stroke" stroke="#f8f6f1" stroke-width="4">${esc(hub.name)}</text>`;
+  if (far.length) svg += `<text x="${W - 8}" y="${H - 8}" font-size="9.5" text-anchor="end" fill="#6f6a60">▶ 가장자리 = 지도 밖, 방향만 표시</text>`;
   return svg + '</svg>';
 }
+
 $('mid').onclick = e => {
   if (e.target.closest('[data-pick]')) return $('stOpen').click();
   const h = e.target.closest('[data-hub]');
