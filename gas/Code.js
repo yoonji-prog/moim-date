@@ -98,7 +98,8 @@ function create_(p) {
   if (!code) throw new Error('코드를 만들지 못했어요. 다시 시도해 주세요.');
 
   const min = Math.max(0, Math.min(MAX_PEOPLE, parseInt(p.min, 10) || 0));
-  const room = { code: code, title: title, place: place, start: start, end: end, created: Date.now(), rules: { must: [], min: min }, people: [] };
+  const size = Math.max(0, Math.min(MAX_PEOPLE, parseInt(p.size, 10) || 0));
+  const room = { code: code, title: title, place: place, start: start, end: end, size: size, created: Date.now(), rules: { must: [], min: min }, people: [] };
   save_(room);
   return { ok: true, room: room };
 }
@@ -180,6 +181,7 @@ function rules_(p) {
     if (n && must.indexOf(n) < 0) must.push(n);
   });
   room.rules = { must: must, min: Math.max(0, Math.min(MAX_PEOPLE, parseInt(p.min, 10) || 0)) };
+  if (p.size !== undefined) room.size = Math.max(0, Math.min(MAX_PEOPLE, parseInt(p.size, 10) || 0));
   save_(room);
   return { ok: true, room: room };
 }

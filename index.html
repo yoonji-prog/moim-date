@@ -108,6 +108,13 @@
   .day.maybe { box-shadow: none; outline: 2px dashed var(--ink); outline-offset: -3px; }
   .day.maybe::after { content: "?"; position: absolute; top: 2px; right: 5px; font-size: 10px; font-weight: 800; }
   .day.hot .num, .day.hot .cnt, .day.hot::after { color: #fff !important; }
+  .day.lv1 { background-color: #ffe1d3; } .day.lv2 { background-color: #ffbb9c; } .day.lv3 { background-color: #ff9466; }
+  .day.lv4 { background-color: #f26a35; } .day.lv5 { background-color: #c2410c; }
+  .day .cnt { font-size: 11px; }
+  .heat { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 12px; color: var(--sub); }
+  .heat b { color: var(--ink); font-weight: 700; }
+  .heat span { display: inline-flex; align-items: center; gap: 4px; }
+  .heat i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
   .day.fail { opacity: .35; }
   .day.best { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
   .day.best.yes { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
@@ -220,6 +227,8 @@
         <input class="in" type="date" id="cStart" aria-label="시작 날짜">
         <input class="in" type="date" id="cEnd" aria-label="끝 날짜">
       </div>
+      <label class="f" for="cSize">모임 인원 (예상) — 달력 색을 이 인원 기준으로 칠해요</label>
+      <input class="in" id="cSize" type="number" inputmode="numeric" min="0" max="50" placeholder="예) 8">
       <label class="f" for="cMin">최소 인원 (선택) — 이 인원이 안 되는 날은 순위에서 빼요</label>
       <input class="in" id="cMin" type="number" inputmode="numeric" min="0" max="50" placeholder="예) 6">
       <button class="btn accent" id="createBtn">모임 만들고 링크 받기</button>
@@ -267,7 +276,7 @@
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>🏆 가장 많이 겹치는 날짜</h2><button class="linkbtn" id="rulesBtn">조건 설정</button></div>
+      <div class="card-head"><h2>🏆 가장 많이 겹치는 날짜</h2><button class="linkbtn" id="rulesBtn">인원·조건 설정</button></div>
       <div class="rules" id="rules"></div>
       <div id="top3" style="margin-top:6px"></div>
     </div>
@@ -296,10 +305,10 @@
       <div class="legend">
         <span><i style="box-shadow:inset 0 0 0 2px #1d1b16"></i>가능</span>
         <span><i style="outline:2px dashed #1d1b16;outline-offset:-2px"></i>애매</span>
-        <span><i style="background:#ffc4ae"></i><i style="background:#ff6b3d;margin-left:-2px"></i>많이 겹칠수록 진하게</span>
         <span id="legendBlock" class="hidden"><i style="background-image:repeating-linear-gradient(135deg,rgba(47,111,214,.35) 0 2px,transparent 2px 5px)"></i>내 일정 있는 날</span>
         <span id="legendFail" class="hidden"><i style="opacity:.35;background:#ff9a73"></i>조건 안 맞는 날</span>
       </div>
+      <div class="heat" id="heat"></div>
       <div id="cal"></div>
     </div>
 
@@ -408,7 +417,7 @@ function initHome() {
 }
 
 $('createBtn').onclick = async () => {
-  const body = { action: 'create', title: $('cTitle').value.trim(), place: $('cPlace').value.trim(), start: $('cStart').value, end: $('cEnd').value, min: $('cMin').value };
+  const body = { action: 'create', title: $('cTitle').value.trim(), place: $('cPlace').value.trim(), start: $('cStart').value, end: $('cEnd').value, min: $('cMin').value, size: $('cSize').value };
   $('createErr').textContent = '';
   if (!body.title) return $('createErr').textContent = '모임 이름을 적어 주세요.';
   if (!body.start || !body.end) return $('createErr').textContent = '후보 기간을 골라 주세요.';
@@ -494,7 +503,8 @@ function compute() {
   const ranked = live.filter(x => x.ok && x.avail.length)
     .sort((a, b) => b.score - a.score || b.y.length - a.y.length || (a.d < b.d ? -1 : 1));
   const hasRules = min > 0 || must.length > 0;
-  return { names, days, live, ranked, top: ranked.slice(0, 3), min, must, hasRules, waiting: room.people.filter(p => !p.dates.length && !(p.maybe || []).length && p.name !== myName).map(p => p.name) };
+  const target = Math.max(room.size || 0, names.length, min, 1);
+  return { target, names, days, live, ranked, top: ranked.slice(0, 3), min, must, hasRules, waiting: room.people.filter(p => !p.dates.length && !(p.maybe || []).length && p.name !== myName).map(p => p.name) };
 }
 
 // 모두 되는 날 / 한두 명만 빠지는 날 / 일정 조정의 열쇠인 사람
@@ -530,7 +540,7 @@ function render() {
   $('rTitle').textContent = room.title;
   $('rPlace').textContent = '📍 ' + (room.place || '');
   $('rPlace').classList.toggle('hidden', !room.place);
-  $('rCount').textContent = '👥 ' + N + '명 참여';
+  $('rCount').textContent = '👥 ' + N + (room.size ? '/' + room.size : '') + '명 참여';
   $('rCode').textContent = '🔑 ' + room.code;
   $('meName').textContent = myName || '-';
 
@@ -548,7 +558,7 @@ function render() {
       const miss = x.missing.length ? ` · <s>${esc(joinNames(x.missing, 4))}</s>` : '';
       return `<div class="rank"><div class="medal">${medals[i]}</div>
         <div><div class="d">${label(x.d)}</div><div class="who">${who.join(', ')}${miss}</div></div>
-        <div class="n"><b>${x.y.length}</b><span style="color:var(--sub)">/${N}명</span>${x.m.length ? `<small>애매 +${x.m.length}</small>` : ''}${room.fixed ? '' : `<button class="fixbtn" data-fix="${x.d}">이 날로 확정</button>`}</div></div>`;
+        <div class="n"><b>${x.y.length}</b><span style="color:var(--sub)">/${c.target}명</span>${x.m.length ? `<small>애매 +${x.m.length}</small>` : ''}${room.fixed ? '' : `<button class="fixbtn" data-fix="${x.d}">이 날로 확정</button>`}</div></div>`;
     }).join('');
   } else if (c.live.some(x => x.avail.length)) {
     const why = [];
@@ -566,7 +576,6 @@ function render() {
 
   // 달력
   const byDay = Object.fromEntries(c.days.map(x => [x.d, x]));
-  const maxScore = Math.max(1, ...c.days.map(x => x.score));
   const best = c.top[0] && c.top[0].d;
   const start = parse(room.start), end = parse(room.end);
   let html = '';
@@ -580,24 +589,23 @@ function render() {
       const w = dt.getDay(), holi = HOLI.includes(s.slice(5));
       const cls = ['day', w === 0 || holi ? 'sun' : w === 6 ? 'sat' : ''];
       if (!x || x.past) { html += `<div class="${cls.join(' ')} off"><span class="num">${day}</span></div>`; continue; }
-      let bg = '';
-      if (x.score) {
-        const a = 0.2 + 0.8 * (x.score / maxScore);
-        bg = `background: rgba(255,107,61,${a.toFixed(2)})`;
-        if (a > 0.6) cls.push('hot');
-      }
+      const bg = '', lv = heatLevel(x.y.length, c.target);
+      if (lv) cls.push('lv' + lv);
+      if (lv >= 4) cls.push('hot');
       const st = mine.get(s);
       if (st === 'y') cls.push('yes'); else if (st === 'm') cls.push('maybe');
       if (blockedWhy(s)) cls.push('blocked');
       if (c.hasRules && x.avail.length && !x.ok) cls.push('fail');
       if (best === s) cls.push('best');
-      const cnt = x.y.length || x.m.length ? `${x.y.length}${x.m.length ? '+' + x.m.length : ''}` : '';
+      const cnt = lv === 5 ? '전원' : x.y.length ? `${x.y.length}명${x.m.length ? '+' + x.m.length : ''}` : x.m.length ? `+${x.m.length}` : '';
       const desc = `${label(s)} 가능 ${x.y.length}명${x.m.length ? ', 애매 ' + x.m.length + '명' : ''}${st ? ', 내 선택 ' + (st === 'y' ? '가능' : '애매') : ''}`;
       html += `<button class="${cls.join(' ')}" style="${bg}" data-d="${s}" aria-label="${esc(desc)}"><span class="num">${day}</span><span class="cnt">${cnt}</span></button>`;
     }
     html += '</div></div>';
   }
   $('cal').innerHTML = html;
+  $('heat').innerHTML = heatLegend(c.target)
+    + (room.size ? '' : `<span style="width:100%">모임 인원을 정하면 색 기준이 고정돼요 · <button class="linkbtn" onclick="$('rulesBtn').click()">정하기</button></span>`);
   $('legendFail').classList.toggle('hidden', !c.hasRules);
   renderTools();
   renderFixed(c);
@@ -614,6 +622,26 @@ function render() {
 
   $('saveBtn').textContent = dirty ? '저장하기 •' : '저장됨 ✓';
   $('saveBtn').disabled = !dirty;
+}
+
+// 색 단계: '가능' 인원을 모임 인원(T) 대비로 5단계. 전원이면 5단계.
+const HEAT = ['', '#ffe1d3', '#ffbb9c', '#ff9466', '#f26a35', '#c2410c'];
+function heatLevel(n, T) {
+  if (n <= 0) return 0;
+  if (n >= T) return 5;
+  const r = n / T;
+  return r <= 0.25 ? 1 : r <= 0.5 ? 2 : r <= 0.75 ? 3 : 4;
+}
+function heatLegend(T) {
+  const parts = [];
+  for (let lv = 1; lv <= 4; lv++) {
+    const ns = []; for (let n = 1; n < T; n++) if (heatLevel(n, T) === lv) ns.push(n);
+    if (!ns.length) continue;
+    const txt = ns.length === 1 ? ns[0] + '명' : ns[0] + '–' + ns[ns.length - 1] + '명';
+    parts.push(`<span><i style="background:${HEAT[lv]}"></i>${txt}</span>`);
+  }
+  parts.push(`<span><i style="background:${HEAT[5]}"></i>전원</span>`);
+  return `<span>칸 색 = <b>가능한 사람 수</b> (${T}명 기준)</span>` + parts.join('');
 }
 
 // ───────────────── 날짜 고르기 ─────────────────
@@ -702,18 +730,25 @@ function askName() {
 $('rulesBtn').onclick = () => {
   const names = compute().names;
   const rules = room.rules || {};
-  let min = rules.min || 0;
+  let min = rules.min || 0, size = room.size || 0;
   const must = new Set(rules.must || []);
   const bg = sheet(`<h2>조건 설정</h2>
-    <p class="hint" style="margin-top:6px">조건을 채우는 날만 순위에 올라가요. 모든 참여자에게 똑같이 적용돼요.</p>
-    <label class="f">최소 인원 (가능 + 애매)</label>
+    <p class="hint" style="margin-top:6px">모든 참여자에게 똑같이 적용돼요.</p>
+    <label class="f">모임 인원 (예상) — 달력 색 기준</label>
+    <div class="stepper"><button id="sMinus" aria-label="줄이기">−</button><output id="sVal"></output><button id="sPlus" aria-label="늘리기">+</button></div>
+    <label class="f">최소 인원 (가능 + 애매) — 못 채운 날은 순위에서 빼요</label>
     <div class="stepper"><button id="mMinus" aria-label="줄이기">−</button><output id="mVal"></output><button id="mPlus" aria-label="늘리기">+</button></div>
     <label class="f">꼭 와야 하는 사람 ⭐</label>
     ${names.length ? `<div class="pick" id="mustPick">${names.map(n => `<button data-n="${esc(n)}" class="${must.has(n) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>`
       : '<p class="hint">아직 참여한 사람이 없어요. 친구들이 들어온 뒤에 고를 수 있어요.</p>'}
     <button class="btn accent" id="rulesOk">저장</button>
     <div class="err" id="rulesErr"></div>`);
-  const paint = () => bg.querySelector('#mVal').textContent = min ? min + '명 이상' : '조건 없음';
+  const paint = () => {
+    bg.querySelector('#mVal').textContent = min ? min + '명 이상' : '조건 없음';
+    bg.querySelector('#sVal').textContent = size ? size + '명' : '안 정함';
+  };
+  bg.querySelector('#sMinus').onclick = () => { size = Math.max(0, size - 1); paint(); };
+  bg.querySelector('#sPlus').onclick = () => { size = Math.min(50, (size || Math.max(names.length - 1, 0)) + 1); paint(); };
   paint();
   bg.querySelector('#mMinus').onclick = () => { min = Math.max(0, min - 1); paint(); };
   bg.querySelector('#mPlus').onclick = () => { min = Math.min(50, min + 1); paint(); };
@@ -723,9 +758,9 @@ $('rulesBtn').onclick = () => {
   bg.querySelector('#rulesOk').onclick = async () => {
     const ok = bg.querySelector('#rulesOk'); ok.disabled = true; ok.textContent = '저장 중…';
     try {
-      const res = await api.post({ action: 'rules', room: room.code, min, must: [...must] });
+      const res = await api.post({ action: 'rules', room: room.code, min, must: [...must], size });
       if (!res.ok) throw new Error(res.error);
-      room.rules = res.room.rules; bg.remove(); render(); toast('조건을 저장했어요');
+      room.rules = res.room.rules; room.size = res.room.size; bg.remove(); render(); toast('조건을 저장했어요');
     } catch (e) { bg.querySelector('#rulesErr').textContent = e.message || '저장하지 못했어요'; ok.disabled = false; ok.textContent = '저장'; }
   };
   bg.onclick = e => { if (e.target === bg) bg.remove(); };
@@ -1115,7 +1150,7 @@ function shareText() {
   if (room.place) lines.push(`📍 ${room.place}`);
   const mid = midResult();
   if (mid && mid.hubs.length) lines.push(`🚇 공평한 만남 장소: ${mid.hubs.slice(0, 2).map(h => `${h.name}(최대 약 ${h.max}분)`).join(', ')}`);
-  lines.push(`👥 현재 참여: ${N}명${N ? ' (' + c.names.join(', ') + ')' : ''}`);
+  lines.push(`👥 현재 참여: ${N}${room.size ? '/' + room.size : ''}명${N ? ' (' + c.names.join(', ') + ')' : ''}`);
   const cond = [];
   if (c.min) cond.push(`${c.min}명 이상`);
   if (c.must.length) cond.push(`${c.must.join(', ')} 필참`);
@@ -1125,7 +1160,7 @@ function shareText() {
     lines.push('🏆 가장 많이 겹치는 날짜 TOP 3');
     c.top.forEach((x, i) => {
       const who = x.y.concat(x.m.map(n => n + '(애매)')).join(', ');
-      lines.push(`${medals[i]} ${label(x.d)} - ${x.y.length}/${N}명${x.m.length ? ' +애매' + x.m.length : ''} (${who})`);
+      lines.push(`${medals[i]} ${label(x.d)} - ${x.y.length}/${c.target}명${x.m.length ? ' +애매' + x.m.length : ''} (${who})`);
     });
   } else if (c.live.some(x => x.avail.length)) {
     lines.push('🏆 조건을 채우는 날이 아직 없어요');
