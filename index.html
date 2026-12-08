@@ -491,6 +491,7 @@ function enterRoom(r) {
   syncMine();
   show('room'); render(); startPoll();
   if (!myName) askName();
+  else if (!room.people.some(p => p.name === myName)) askName(myName);
 }
 
 function syncMine() {
@@ -730,9 +731,10 @@ function sheet(inner) {
 }
 
 $('renameBtn').onclick = () => askName();
-function askName() {
+function askName(lost) {
   const others = room.people.map(p => p.name);
   const bg = sheet(`<h2>이름을 알려 주세요</h2>
+    ${lost ? `<p class="hint" style="margin-top:6px;color:#c2410c">이 기기에 기억된 이름 <b>${esc(lost)}</b>(으)로 저장된 응답이 이 방에 없어요. 이름이 바뀌었다면 아래에서 내 이름을 눌러 주세요.</p>` : ''}
     <p class="hint" style="margin-top:6px">친구들이 알아볼 수 있는 이름이면 돼요. 이미 찍었다면 아래에서 내 이름을 눌러 이어서 고쳐요.</p>
     ${others.length ? `<div class="pick">${others.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     <input class="in" id="nameIn" maxlength="20" placeholder="이름을 입력하세요" style="margin-top:14px" value="${esc(myName)}">
