@@ -11,7 +11,7 @@
 <style>
   :root {
     --bg: #f6f4ef; --card: #fff; --ink: #1d1b16; --sub: #6f6a60; --line: #e7e2d8;
-    --accent: #ff6b3d; --accent-ink: #fff; --sun: #e0402a; --sat: #2f6fd6;
+    --accent: #ff6b3d; --accent-ink: #fff; --sun: #e0402a; --sat: #2f6fd6; --ok: #1f8a5b;
     --heat0: #f3efe6; --radius: 16px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -20,7 +20,7 @@
   body { padding: 0 16px calc(96px + env(safe-area-inset-bottom)); }
   .wrap { max-width: 480px; margin: 0 auto; }
   h1, h2, h3, p { margin: 0; }
-  button { font: inherit; cursor: pointer; border: 0; }
+  button { font: inherit; cursor: pointer; border: 0; color: inherit; }
   input { font: inherit; }
   .hidden { display: none !important; }
 
@@ -30,21 +30,20 @@
   .hero h1 { font-size: 28px; line-height: 1.3; margin-top: 12px; letter-spacing: -0.02em; }
   .hero p { color: var(--sub); margin-top: 10px; line-height: 1.6; }
 
-  .card { background: var(--card); border-radius: var(--radius); padding: 20px; margin-top: 14px;
-    box-shadow: 0 1px 0 var(--line); }
+  .card { background: var(--card); border-radius: var(--radius); padding: 20px; margin-top: 14px; box-shadow: 0 1px 0 var(--line); }
   .card h2 { font-size: 17px; letter-spacing: -0.01em; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .card .hint { color: var(--sub); font-size: 13px; margin-top: 4px; line-height: 1.5; }
   label.f { display: block; font-size: 13px; color: var(--sub); margin: 14px 0 6px; }
   .in { width: 100%; padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; }
   .in:focus { outline: none; border-color: var(--ink); }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .row2 .in { min-width: 0; }
-  .btn { display: block; width: 100%; padding: 15px; border-radius: 12px; font-weight: 700; font-size: 16px; margin-top: 16px;
-    background: var(--ink); color: #fff; }
+  .btn { display: block; width: 100%; padding: 15px; border-radius: 12px; font-weight: 700; font-size: 16px; margin-top: 16px; background: var(--ink); color: #fff; }
   .btn.accent { background: var(--accent); color: var(--accent-ink); }
-  .btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
   .btn:disabled { opacity: .45; cursor: default; }
   .err { color: var(--sun); font-size: 13px; margin-top: 10px; min-height: 1em; }
+  .linkbtn { background: none; color: var(--sub); font-size: 13px; text-decoration: underline; padding: 0; white-space: nowrap; }
 
   /* 방 상단 */
   .top { padding: 28px 4px 6px; }
@@ -54,39 +53,64 @@
   .chip { font-size: 13px; padding: 6px 10px; border-radius: 99px; background: var(--card); color: var(--ink); box-shadow: 0 1px 0 var(--line); }
   .chip.code { font-weight: 700; font-variant-numeric: tabular-nums; }
 
+  /* 조건 */
+  .rules { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .rule { font-size: 12px; padding: 5px 9px; border-radius: 99px; background: #e6f4ec; color: var(--ok); font-weight: 600; }
+  .rule.none { background: var(--heat0); color: var(--sub); font-weight: 500; }
+
   /* TOP 3 */
   .rank { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
-  .rank:first-of-type { border-top: 0; }
-  .rank .medal { font-size: 26px; width: 34px; text-align: center; }
+  .rank:first-child { border-top: 0; }
+  .rank .medal { font-size: 26px; width: 34px; text-align: center; flex: none; }
   .rank .d { font-weight: 700; font-size: 16px; }
-  .rank .who { color: var(--sub); font-size: 13px; margin-top: 2px; line-height: 1.4; }
-  .rank .n { margin-left: auto; font-weight: 800; font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .rank .n small { color: var(--sub); font-weight: 500; }
-  .empty { color: var(--sub); font-size: 14px; padding: 10px 0 2px; }
+  .rank .who { color: var(--sub); font-size: 13px; margin-top: 2px; line-height: 1.45; }
+  .rank .who s { opacity: .6; }
+  .rank .n { margin-left: auto; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; flex: none; }
+  .rank .n b { font-size: 16px; font-weight: 800; }
+  .rank .n small { display: block; color: var(--sub); font-size: 11px; margin-top: 2px; }
+  .empty { color: var(--sub); font-size: 14px; padding: 10px 0 2px; line-height: 1.5; }
+
+  /* 분석 */
+  .ins { padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+  .ins:first-of-type { border-top: 0; }
+  .ins b { font-weight: 700; }
+  .ins .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-right: 6px; vertical-align: 1px; }
+  .tag.all { background: #e6f4ec; color: var(--ok); }
+  .tag.near { background: #fff0e9; color: #c2410c; }
+  .tag.key { background: #eef2fb; color: var(--sat); }
+  .tag.wait { background: var(--heat0); color: var(--sub); }
 
   /* 이름 */
   .me { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 12px 14px; background: var(--heat0); border-radius: 12px; }
   .me b { font-size: 15px; }
-  .linkbtn { background: none; color: var(--sub); font-size: 13px; text-decoration: underline; padding: 0; }
+
+  /* 빠른 선택 */
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .quick button { font-size: 13px; padding: 8px 12px; border-radius: 99px; background: #fff; border: 1.5px solid var(--line); font-weight: 600; }
+  .quick button:active { background: var(--heat0); }
 
   /* 달력 */
   .legend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12px; color: var(--sub); margin-top: 12px; }
-  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; }
+  .legend i { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 4px; background: var(--heat0); }
   .month { margin-top: 18px; }
   .month h3 { font-size: 15px; margin-bottom: 8px; }
   .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
   .dow { text-align: center; font-size: 11px; color: var(--sub); padding: 2px 0 4px; }
   .dow.sun { color: var(--sun); } .dow.sat { color: var(--sat); }
   .day { position: relative; aspect-ratio: 1 / 1.05; border-radius: 10px; background: var(--heat0); display: flex; flex-direction: column;
-    align-items: center; justify-content: center; font-size: 15px; font-weight: 600; color: var(--ink); padding: 0; user-select: none; }
+    align-items: center; justify-content: center; font-size: 15px; font-weight: 600; color: var(--ink); padding: 0; user-select: none; transition: opacity .15s; }
   .day.off { background: transparent; color: #c9c3b6; font-weight: 400; cursor: default; }
   .day.blank { background: transparent; cursor: default; }
   .day.sun:not(.off) .num { color: var(--sun); } .day.sat:not(.off) .num { color: var(--sat); }
   .day .cnt { font-size: 10px; font-weight: 700; line-height: 1; margin-top: 3px; opacity: .85; min-height: 10px; }
-  .day.mine { box-shadow: inset 0 0 0 2.5px var(--ink); }
-  .day.mine::after { content: "✓"; position: absolute; top: 2px; right: 4px; font-size: 10px; font-weight: 800; }
-  .day.hot .num, .day.hot .cnt { color: #fff !important; }
-  .day.best { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .day.yes { box-shadow: inset 0 0 0 2.5px var(--ink); }
+  .day.yes::after { content: "✓"; position: absolute; top: 2px; right: 4px; font-size: 10px; font-weight: 800; }
+  .day.maybe { box-shadow: none; outline: 2px dashed var(--ink); outline-offset: -3px; }
+  .day.maybe::after { content: "?"; position: absolute; top: 2px; right: 5px; font-size: 10px; font-weight: 800; }
+  .day.hot .num, .day.hot .cnt, .day.hot::after { color: #fff !important; }
+  .day.fail { opacity: .35; }
+  .day.best { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+  .day.best.yes { box-shadow: inset 0 0 0 2.5px var(--ink), 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 
   /* 참여자 */
   .people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
@@ -103,20 +127,24 @@
   .bar .btn.share { flex: 1; }
 
   .toast { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(10px);
-    background: var(--ink); color: #fff; padding: 11px 16px; border-radius: 99px; font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; white-space: nowrap; }
+    background: var(--ink); color: #fff; padding: 11px 16px; border-radius: 99px; font-size: 14px; opacity: 0; transition: .2s; pointer-events: none; white-space: nowrap; z-index: 20; }
   .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   /* 스켈레톤 */
   .sk { background: linear-gradient(90deg, #ebe6dc 25%, #f3efe7 50%, #ebe6dc 75%); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: 10px; }
   @keyframes sk { to { background-position: -200% 0; } }
 
-  /* 이름 입력 시트 */
+  /* 바텀 시트 */
   .sheet-bg { position: fixed; inset: 0; background: rgba(20,18,14,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
-  .sheet { background: var(--card); width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }
+  .sheet { background: var(--card); width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); max-height: 90vh; overflow: auto; }
   .sheet h2 { font-size: 19px; }
-  .sheet .names { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-  .sheet .names button { background: var(--heat0); padding: 8px 12px; border-radius: 99px; font-size: 14px; }
-  .foot { text-align: center; color: var(--sub); font-size: 12px; margin-top: 28px; }
+  .pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .pick button { background: var(--heat0); padding: 8px 12px; border-radius: 99px; font-size: 14px; }
+  .pick button.on { background: var(--ink); color: #fff; }
+  .stepper { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+  .stepper button { width: 44px; height: 44px; border-radius: 12px; background: var(--heat0); font-size: 20px; font-weight: 700; }
+  .stepper output { font-size: 20px; font-weight: 800; min-width: 80px; text-align: center; }
+  .foot { text-align: center; color: var(--sub); font-size: 12px; margin-top: 28px; line-height: 1.6; }
 </style>
 </head>
 <body>
@@ -127,7 +155,7 @@
     <div class="hero">
       <div class="emoji">📅</div>
       <h1>모임 날짜,<br>링크 하나로 맞추기</h1>
-      <p>후보 기간을 정해서 링크를 보내면, 친구들이 되는 날을 찍어요.<br>가장 많이 겹치는 날짜를 바로 보여 줘요.</p>
+      <p>후보 기간을 정해서 링크를 보내면, 친구들이 되는 날을 찍어요.<br>가장 많이 겹치는 날짜와 누가 조정하면 되는지 바로 보여 줘요.</p>
     </div>
 
     <div class="card">
@@ -141,6 +169,8 @@
         <input class="in" type="date" id="cStart" aria-label="시작 날짜">
         <input class="in" type="date" id="cEnd" aria-label="끝 날짜">
       </div>
+      <label class="f" for="cMin">최소 인원 (선택) — 이 인원이 안 되는 날은 순위에서 빼요</label>
+      <input class="in" id="cMin" type="number" inputmode="numeric" min="0" max="50" placeholder="예) 6">
       <button class="btn accent" id="createBtn">모임 만들고 링크 받기</button>
       <div class="err" id="createErr"></div>
     </div>
@@ -176,17 +206,31 @@
     </div>
 
     <div class="card">
-      <h2>🏆 가장 많이 겹치는 날짜</h2>
-      <div id="top3"></div>
+      <div class="card-head"><h2>🏆 가장 많이 겹치는 날짜</h2><button class="linkbtn" id="rulesBtn">조건 설정</button></div>
+      <div class="rules" id="rules"></div>
+      <div id="top3" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card" id="insCard">
+      <h2>🔍 누가 조정하면 될까?</h2>
+      <div id="insights" style="margin-top:6px"></div>
     </div>
 
     <div class="card">
       <h2>✍️ 되는 날짜를 눌러 주세요</h2>
-      <p class="hint">여러 날 고를 수 있어요. 다 고르면 아래 <b>저장하기</b>를 눌러 주세요.</p>
+      <p class="hint">한 번 누르면 <b>가능</b>, 한 번 더 누르면 <b>애매</b>, 또 누르면 취소예요.<br>다 고르면 아래 <b>저장하기</b>를 눌러 주세요.</p>
       <div class="me"><span>참여자 <b id="meName">-</b></span><button class="linkbtn" id="renameBtn">이름 바꾸기</button></div>
+      <div class="quick" id="quick">
+        <button data-q="weekend">주말 전부</button>
+        <button data-q="weekday">평일 전부</button>
+        <button data-q="frisat">금·토만</button>
+        <button data-q="clear">전부 지우기</button>
+      </div>
       <div class="legend">
-        <span><i style="box-shadow:inset 0 0 0 2px #1d1b16;background:#f3efe6"></i>내가 고른 날</span>
-        <span><i style="background:#ffd2c2"></i><i style="background:#ff9a73;margin-left:-2px"></i><i style="background:#ff6b3d;margin-left:-2px"></i>많이 겹칠수록 진하게</span>
+        <span><i style="box-shadow:inset 0 0 0 2px #1d1b16"></i>가능</span>
+        <span><i style="outline:2px dashed #1d1b16;outline-offset:-2px"></i>애매</span>
+        <span><i style="background:#ffc4ae"></i><i style="background:#ff6b3d;margin-left:-2px"></i>많이 겹칠수록 진하게</span>
+        <span id="legendFail" class="hidden"><i style="opacity:.35;background:#ff9a73"></i>조건 안 맞는 날</span>
       </div>
       <div id="cal"></div>
     </div>
@@ -196,7 +240,7 @@
       <div class="people" id="people"></div>
       <button class="linkbtn" id="leaveBtn" style="margin-top:14px">내 응답 지우기</button>
     </div>
-    <p class="foot">30초마다 새 응답을 불러와요 · <button class="linkbtn" id="refreshBtn">지금 새로고침</button></p>
+    <p class="foot">30초마다 새 응답을 불러와요 · <button class="linkbtn" id="refreshBtn">지금 새로고침</button><br>칸 숫자는 <b>가능 인원</b>, +숫자는 애매 인원이에요.</p>
   </section>
 </div>
 
@@ -235,12 +279,15 @@ const demo = { // 체험 모드 (API_URL 이 비었을 때)
     const all = this.all();
     if (b.action === 'create') {
       const code = 'MEET-' + Math.floor(1000 + Math.random() * 9000);
-      all[code] = { code, title: b.title, place: b.place, start: b.start, end: b.end, people: [] };
+      all[code] = { code, title: b.title, place: b.place, start: b.start, end: b.end, rules: { must: [], min: +b.min || 0 }, people: [] };
       this.put(all); return { ok: true, room: all[code] };
     }
     const room = all[b.room]; if (!room) return { ok: false, error: '없는 초대 코드예요.' };
-    room.people = room.people.filter(p => p.name !== b.name);
-    if (b.action === 'vote') room.people.push({ name: b.name, dates: b.dates, at: Date.now() });
+    if (b.action === 'rules') room.rules = { must: b.must, min: +b.min || 0 };
+    else {
+      room.people = room.people.filter(p => p.name !== b.name);
+      if (b.action === 'vote') room.people.push({ name: b.name, dates: b.dates, maybe: b.maybe, at: Date.now() });
+    }
     this.put(all); return { ok: true, room };
   }
 };
@@ -252,10 +299,17 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const label = s => { const d = parse(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')'; };
+const short = s => { const d = parse(s); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')'; };
+const todayStr = () => ymd(new Date());
+function rangeDays() {
+  const out = [], end = parse(room.end);
+  for (let d = parse(room.start); d <= end; d.setDate(d.getDate() + 1)) out.push(ymd(d));
+  return out;
+}
 
 // ───────────────── 상태 ─────────────────
 const $ = id => document.getElementById(id);
-let room = null, myName = '', mine = new Set(), dirty = false, timer = null;
+let room = null, myName = '', mine = new Map(), dirty = false, timer = null; // mine: 날짜 → 'y'(가능) | 'm'(애매)
 const nameKey = code => 'moim-name:' + code;
 const roomUrl = code => location.origin + location.pathname + '?room=' + code;
 
@@ -265,9 +319,10 @@ function show(id) {
 }
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.classList.add('on');
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200);
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2400);
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+const joinNames = (arr, max = 3) => arr.length <= max ? arr.join(', ') : arr.slice(0, max).join(', ') + ' 외 ' + (arr.length - max) + '명';
 
 // ───────────────── 홈 ─────────────────
 function initHome() {
@@ -278,7 +333,7 @@ function initHome() {
 }
 
 $('createBtn').onclick = async () => {
-  const body = { action: 'create', title: $('cTitle').value.trim(), place: $('cPlace').value.trim(), start: $('cStart').value, end: $('cEnd').value };
+  const body = { action: 'create', title: $('cTitle').value.trim(), place: $('cPlace').value.trim(), start: $('cStart').value, end: $('cEnd').value, min: $('cMin').value };
   $('createErr').textContent = '';
   if (!body.title) return $('createErr').textContent = '모임 이름을 적어 주세요.';
   if (!body.start || !body.end) return $('createErr').textContent = '후보 기간을 골라 주세요.';
@@ -330,48 +385,114 @@ function enterRoom(r) {
 
 function syncMine() {
   const me = room.people.find(p => p.name === myName);
-  mine = new Set(me ? me.dates : []);
+  mine = new Map();
+  if (me) { (me.maybe || []).forEach(d => mine.set(d, 'm')); me.dates.forEach(d => mine.set(d, 'y')); }
 }
 
-function tally() {
-  const map = {};
-  room.people.forEach(p => p.dates.forEach(d => (map[d] = map[d] || []).push(p.name)));
-  // 내 저장 안 된 변경도 바로 반영해서 보여 준다
-  if (myName) {
-    Object.keys(map).forEach(d => { map[d] = map[d].filter(n => n !== myName); if (!map[d].length) delete map[d]; });
-    mine.forEach(d => (map[d] = map[d] || []).push(myName));
-  }
-  return map;
-}
-function peopleList() {
+// ───────────────── 집계 ─────────────────
+// 날짜마다 가능·애매·안 되는 사람과 조건 충족 여부를 계산한다. 내 저장 전 선택도 바로 반영.
+function compute() {
   const names = room.people.map(p => p.name);
   if (myName && mine.size && !names.includes(myName)) names.push(myName);
-  return names;
-}
-function top3(map) {
-  return Object.keys(map).sort((a, b) => map[b].length - map[a].length || (a < b ? -1 : 1)).slice(0, 3);
+  const yes = {}, maybe = {};
+  const add = (o, d, n) => (o[d] = o[d] || []).push(n);
+  room.people.forEach(p => {
+    if (p.name === myName) return;
+    p.dates.forEach(d => add(yes, d, p.name));
+    (p.maybe || []).forEach(d => add(maybe, d, p.name));
+  });
+  if (myName) mine.forEach((v, d) => add(v === 'y' ? yes : maybe, d, myName));
+
+  const rules = room.rules || {};
+  const min = rules.min || 0;
+  const must = (rules.must || []).filter(n => names.includes(n));
+  const today = todayStr();
+  const days = rangeDays().map(d => {
+    const y = yes[d] || [], m = maybe[d] || [];
+    const avail = y.concat(m);
+    const missing = names.filter(n => !avail.includes(n));
+    const mustOk = must.every(n => avail.includes(n));
+    const minOk = avail.length >= min;
+    return { d, y, m, avail, missing, mustOk, minOk, ok: mustOk && minOk, past: d < today, score: y.length + 0.5 * m.length };
+  });
+  const live = days.filter(x => !x.past);
+  const ranked = live.filter(x => x.ok && x.avail.length)
+    .sort((a, b) => b.score - a.score || b.y.length - a.y.length || (a.d < b.d ? -1 : 1));
+  const hasRules = min > 0 || must.length > 0;
+  return { names, days, live, ranked, top: ranked.slice(0, 3), min, must, hasRules, waiting: room.people.filter(p => !p.dates.length && !(p.maybe || []).length && p.name !== myName).map(p => p.name) };
 }
 
+// 모두 되는 날 / 한두 명만 빠지는 날 / 일정 조정의 열쇠인 사람
+function insights(c) {
+  const out = [];
+  const N = c.names.length;
+  if (N < 2) return out;
+  const cand = c.live.filter(x => x.avail.length && x.mustOk);
+  const full = cand.filter(x => !x.missing.length);
+  if (full.length) {
+    const sorted = full.slice().sort((a, b) => b.y.length - a.y.length || (a.d < b.d ? -1 : 1));
+    out.push({ tag: 'all', t: '전원', html: `<b>${esc(sorted.slice(0, 4).map(x => short(x.d)).join(', '))}</b>${sorted.length > 4 ? ' 외 ' + (sorted.length - 4) + '일' : ''} — ${N}명 모두 돼요` + (sorted[0].m.length ? ` <span style="color:var(--sub)">(애매 포함)</span>` : '') });
+  }
+  const near = cand.filter(x => x.missing.length >= 1 && x.missing.length <= Math.min(2, N - 1))
+    .sort((a, b) => a.missing.length - b.missing.length || b.score - a.score || (a.d < b.d ? -1 : 1));
+  if (!full.length) {
+    near.slice(0, 3).forEach(x => out.push({ tag: 'near', t: '아깝다', html: `<b>${esc(x.missing.join(', '))}</b>만 빠지면 <b>${short(x.d)}</b> 나머지 ${N - x.missing.length}명 가능` }));
+  }
+  // 이 사람만 시간을 내면 전원 가능한 날이 몇 개 생기는지
+  const key = {};
+  cand.forEach(x => { if (x.missing.length === 1) (key[x.missing[0]] = key[x.missing[0]] || []).push(x.d); });
+  Object.entries(key).sort((a, b) => b[1].length - a[1].length).slice(0, 2).forEach(([n, ds]) => {
+    out.push({ tag: 'key', t: '열쇠', html: `<b>${esc(n)}</b> 님이 시간을 내면 전원 가능한 날이 <b>${ds.length}일</b> 생겨요 <span style="color:var(--sub)">(${esc(ds.slice(0, 3).map(short).join(', '))}${ds.length > 3 ? ' …' : ''})</span>` });
+  });
+  if (c.waiting.length) out.push({ tag: 'wait', t: '대기', html: `<b>${esc(joinNames(c.waiting))}</b> 님은 이름만 있고 아직 날짜를 안 골랐어요` });
+  return out;
+}
+
+// ───────────────── 그리기 ─────────────────
 function render() {
   document.title = room.title + ' · 모임 날짜 맞추기';
-  const names = peopleList(), map = tally(), best = top3(map), total = names.length;
+  const c = compute(), N = c.names.length;
   $('rTitle').textContent = room.title;
-  $('rPlace').textContent = '📍 ' + (room.place || '장소 미정');
+  $('rPlace').textContent = '📍 ' + (room.place || '');
   $('rPlace').classList.toggle('hidden', !room.place);
-  $('rCount').textContent = '👥 ' + total + '명 참여';
+  $('rCount').textContent = '👥 ' + N + '명 참여';
   $('rCode').textContent = '🔑 ' + room.code;
   $('meName').textContent = myName || '-';
 
+  // 조건
+  const rr = [];
+  if (c.min) rr.push(`<span class="rule">👥 ${c.min}명 이상</span>`);
+  c.must.forEach(n => rr.push(`<span class="rule">⭐ ${esc(n)} 필참</span>`));
+  $('rules').innerHTML = rr.length ? rr.join('') : '<span class="rule none">조건 없음 · 최소 인원이나 꼭 와야 하는 사람을 정할 수 있어요</span>';
+
   // TOP 3
   const medals = ['👑', '🥈', '🥉'];
-  $('top3').innerHTML = best.length ? best.map((d, i) =>
-    `<div class="rank"><div class="medal">${medals[i]}</div>
-      <div><div class="d">${label(d)}</div><div class="who">${esc(map[d].join(', '))}</div></div>
-      <div class="n">${map[d].length}<small>/${total}명</small></div></div>`).join('')
-    : '<p class="empty">아직 찍은 사람이 없어요. 첫 번째로 날짜를 골라 주세요!</p>';
+  if (c.top.length) {
+    $('top3').innerHTML = c.top.map((x, i) => {
+      const who = x.y.map(esc).concat(x.m.map(n => esc(n) + '<span title="애매">?</span>'));
+      const miss = x.missing.length ? ` · <s>${esc(joinNames(x.missing, 4))}</s>` : '';
+      return `<div class="rank"><div class="medal">${medals[i]}</div>
+        <div><div class="d">${label(x.d)}</div><div class="who">${who.join(', ')}${miss}</div></div>
+        <div class="n"><b>${x.y.length}</b><span style="color:var(--sub)">/${N}명</span>${x.m.length ? `<small>애매 +${x.m.length}</small>` : ''}</div></div>`;
+    }).join('');
+  } else if (c.live.some(x => x.avail.length)) {
+    const why = [];
+    if (c.min) why.push(`${c.min}명 이상`);
+    if (c.must.length) why.push(`${c.must.join(', ')} 필참`);
+    $('top3').innerHTML = `<p class="empty">조건(${esc(why.join(' · '))})을 채우는 날이 아직 없어요.<br>아래 분석에서 누가 조정하면 되는지 확인해 보세요.</p>`;
+  } else {
+    $('top3').innerHTML = '<p class="empty">아직 찍은 사람이 없어요. 첫 번째로 날짜를 골라 주세요!</p>';
+  }
+
+  // 분석
+  const ins = insights(c);
+  $('insCard').classList.toggle('hidden', !ins.length);
+  $('insights').innerHTML = ins.map(x => `<div class="ins"><span class="tag ${x.tag}">${x.t}</span>${x.html}</div>`).join('');
 
   // 달력
-  const max = Math.max(1, ...Object.values(map).map(v => v.length));
+  const byDay = Object.fromEntries(c.days.map(x => [x.d, x]));
+  const maxScore = Math.max(1, ...c.days.map(x => x.score));
+  const best = c.top[0] && c.top[0].d;
   const start = parse(room.start), end = parse(room.end);
   let html = '';
   for (let m = new Date(start.getFullYear(), start.getMonth(), 1); m <= end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
@@ -380,33 +501,35 @@ function render() {
     for (let i = 0; i < m.getDay(); i++) html += '<div class="day blank"></div>';
     const last = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     for (let day = 1; day <= last; day++) {
-      const dt = new Date(m.getFullYear(), m.getMonth(), day), s = ymd(dt);
-      const inRange = s >= room.start && s <= room.end;
+      const dt = new Date(m.getFullYear(), m.getMonth(), day), s = ymd(dt), x = byDay[s];
       const w = dt.getDay(), holi = HOLI.includes(s.slice(5));
       const cls = ['day', w === 0 || holi ? 'sun' : w === 6 ? 'sat' : ''];
-      if (!inRange) { html += `<div class="${cls.join(' ')} off"><span class="num">${day}</span></div>`; continue; }
-      const n = (map[s] || []).length, ratio = n / max;
+      if (!x || x.past) { html += `<div class="${cls.join(' ')} off"><span class="num">${day}</span></div>`; continue; }
       let bg = '';
-      if (n) {
-        const a = 0.22 + 0.78 * ratio; // 겹칠수록 진하게
+      if (x.score) {
+        const a = 0.2 + 0.8 * (x.score / maxScore);
         bg = `background: rgba(255,107,61,${a.toFixed(2)})`;
         if (a > 0.6) cls.push('hot');
       }
-      if (mine.has(s)) cls.push('mine');
-      if (best[0] === s && n > 0) cls.push('best');
-      const who = n ? ` · ${map[s].join(', ')}` : '';
-      html += `<button class="${cls.join(' ')}" style="${bg}" data-d="${s}" aria-pressed="${mine.has(s)}" aria-label="${esc(label(s) + ' ' + n + '명' + who)}">
-        <span class="num">${day}</span><span class="cnt">${n ? n + '명' : ''}</span></button>`;
+      const st = mine.get(s);
+      if (st === 'y') cls.push('yes'); else if (st === 'm') cls.push('maybe');
+      if (c.hasRules && x.avail.length && !x.ok) cls.push('fail');
+      if (best === s) cls.push('best');
+      const cnt = x.y.length || x.m.length ? `${x.y.length}${x.m.length ? '+' + x.m.length : ''}` : '';
+      const desc = `${label(s)} 가능 ${x.y.length}명${x.m.length ? ', 애매 ' + x.m.length + '명' : ''}${st ? ', 내 선택 ' + (st === 'y' ? '가능' : '애매') : ''}`;
+      html += `<button class="${cls.join(' ')}" style="${bg}" data-d="${s}" aria-label="${esc(desc)}"><span class="num">${day}</span><span class="cnt">${cnt}</span></button>`;
     }
     html += '</div></div>';
   }
   $('cal').innerHTML = html;
+  $('legendFail').classList.toggle('hidden', !c.hasRules);
 
   // 참여자
-  $('people').innerHTML = names.length ? names.map(n => {
+  $('people').innerHTML = N ? c.names.map(n => {
     const p = room.people.find(x => x.name === n);
-    const cnt = n === myName ? mine.size : (p ? p.dates.length : 0);
-    return `<span class="person ${n === myName ? 'self' : ''}">${esc(n)}<small>${cnt}일</small></span>`;
+    const cnt = n === myName ? mine.size : (p ? p.dates.length + (p.maybe || []).length : 0);
+    const star = c.must.includes(n) ? '⭐ ' : '';
+    return `<span class="person ${n === myName ? 'self' : ''}">${star}${esc(n)}<small>${cnt}일</small></span>`;
   }).join('') : '<p class="empty">아직 아무도 없어요.</p>';
   $('leaveBtn').classList.toggle('hidden', !room.people.some(p => p.name === myName));
 
@@ -414,19 +537,40 @@ function render() {
   $('saveBtn').disabled = !dirty;
 }
 
+// ───────────────── 날짜 고르기 ─────────────────
 $('cal').onclick = e => {
   const b = e.target.closest('button.day'); if (!b) return;
   if (!myName) return askName();
-  const d = b.dataset.d;
-  mine.has(d) ? mine.delete(d) : mine.add(d);
+  const d = b.dataset.d, st = mine.get(d);
+  if (!st) mine.set(d, 'y'); else if (st === 'y') mine.set(d, 'm'); else mine.delete(d);
   dirty = true; render();
+};
+
+$('quick').onclick = e => {
+  const q = e.target.dataset && e.target.dataset.q; if (!q) return;
+  if (!myName) return askName();
+  const today = todayStr();
+  if (q === 'clear') {
+    if (!mine.size) return;
+    mine.clear(); dirty = true; render(); return toast('모두 지웠어요');
+  }
+  const test = { weekend: w => w === 0 || w === 6, weekday: w => w >= 1 && w <= 5, frisat: w => w === 5 || w === 6 }[q];
+  let n = 0;
+  rangeDays().forEach(d => {
+    const w = parse(d).getDay();
+    if (d >= today && test(w) && !mine.has(d)) { mine.set(d, 'y'); n++; }
+  });
+  dirty = n > 0 || dirty; render();
+  toast(n ? `${n}일을 '가능'으로 채웠어요. 안 되는 날만 빼 주세요` : '이미 다 골라져 있어요');
 };
 
 $('saveBtn').onclick = async () => {
   if (!myName) return askName();
   $('saveBtn').disabled = true; $('saveBtn').textContent = '저장 중…';
+  const dates = [], maybe = [];
+  mine.forEach((v, d) => (v === 'y' ? dates : maybe).push(d));
   try {
-    const res = await api.post({ action: 'vote', room: room.code, name: myName, dates: [...mine] });
+    const res = await api.post({ action: 'vote', room: room.code, name: myName, dates, maybe });
     if (!res.ok) throw new Error(res.error);
     room = res.room; dirty = false; syncMine(); render();
     toast('저장했어요! 🙌');
@@ -436,22 +580,26 @@ $('saveBtn').onclick = async () => {
 $('leaveBtn').onclick = async () => {
   if (!confirm(myName + ' 님의 응답을 지울까요?')) return;
   const res = await api.post({ action: 'leave', room: room.code, name: myName });
-  if (res.ok) { room = res.room; mine = new Set(); dirty = false; render(); toast('응답을 지웠어요'); }
+  if (res.ok) { room = res.room; mine = new Map(); dirty = false; render(); toast('응답을 지웠어요'); }
 };
 
-// ───────────────── 이름 입력 시트 ─────────────────
+// ───────────────── 바텀 시트 ─────────────────
+function sheet(inner) {
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg';
+  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${inner}</div>`;
+  document.body.appendChild(bg);
+  return bg;
+}
+
 $('renameBtn').onclick = () => askName();
 function askName() {
   const others = room.people.map(p => p.name);
-  const bg = document.createElement('div');
-  bg.className = 'sheet-bg';
-  bg.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">
-    <h2>이름을 알려 주세요</h2>
+  const bg = sheet(`<h2>이름을 알려 주세요</h2>
     <p class="hint" style="margin-top:6px">친구들이 알아볼 수 있는 이름이면 돼요. 이미 찍었다면 아래에서 내 이름을 눌러 이어서 고쳐요.</p>
-    ${others.length ? `<div class="names">${others.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
+    ${others.length ? `<div class="pick">${others.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     <input class="in" id="nameIn" maxlength="20" placeholder="예) 정의" style="margin-top:14px" value="${esc(myName)}">
-    <button class="btn accent" id="nameOk">확인</button></div>`;
-  document.body.appendChild(bg);
+    <button class="btn accent" id="nameOk">확인</button>`);
   const input = bg.querySelector('#nameIn');
   setTimeout(() => input.focus(), 50);
   const done = n => {
@@ -468,17 +616,65 @@ function askName() {
   bg.onclick = e => { if (e.target === bg && myName) bg.remove(); };
 }
 
+$('rulesBtn').onclick = () => {
+  const names = compute().names;
+  const rules = room.rules || {};
+  let min = rules.min || 0;
+  const must = new Set(rules.must || []);
+  const bg = sheet(`<h2>조건 설정</h2>
+    <p class="hint" style="margin-top:6px">조건을 채우는 날만 순위에 올라가요. 모든 참여자에게 똑같이 적용돼요.</p>
+    <label class="f">최소 인원 (가능 + 애매)</label>
+    <div class="stepper"><button id="mMinus" aria-label="줄이기">−</button><output id="mVal"></output><button id="mPlus" aria-label="늘리기">+</button></div>
+    <label class="f">꼭 와야 하는 사람 ⭐</label>
+    ${names.length ? `<div class="pick" id="mustPick">${names.map(n => `<button data-n="${esc(n)}" class="${must.has(n) ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>`
+      : '<p class="hint">아직 참여한 사람이 없어요. 친구들이 들어온 뒤에 고를 수 있어요.</p>'}
+    <button class="btn accent" id="rulesOk">저장</button>
+    <div class="err" id="rulesErr"></div>`);
+  const paint = () => bg.querySelector('#mVal').textContent = min ? min + '명 이상' : '조건 없음';
+  paint();
+  bg.querySelector('#mMinus').onclick = () => { min = Math.max(0, min - 1); paint(); };
+  bg.querySelector('#mPlus').onclick = () => { min = Math.min(50, min + 1); paint(); };
+  bg.querySelectorAll('#mustPick [data-n]').forEach(b => b.onclick = () => {
+    const n = b.dataset.n; must.has(n) ? must.delete(n) : must.add(n); b.classList.toggle('on');
+  });
+  bg.querySelector('#rulesOk').onclick = async () => {
+    const ok = bg.querySelector('#rulesOk'); ok.disabled = true; ok.textContent = '저장 중…';
+    try {
+      const res = await api.post({ action: 'rules', room: room.code, min, must: [...must] });
+      if (!res.ok) throw new Error(res.error);
+      room.rules = res.room.rules; bg.remove(); render(); toast('조건을 저장했어요');
+    } catch (e) { bg.querySelector('#rulesErr').textContent = e.message || '저장하지 못했어요'; ok.disabled = false; ok.textContent = '저장'; }
+  };
+  bg.onclick = e => { if (e.target === bg) bg.remove(); };
+};
+
 // ───────────────── 공유 문구 ─────────────────
 function shareText() {
-  const names = peopleList(), map = tally(), best = top3(map), total = names.length;
+  const c = compute(), N = c.names.length;
   const medals = ['👑 1위', '🥈 2위', '🥉 3위'];
   const lines = [`📅 [${room.title}] 일정 현황`];
   if (room.place) lines.push(`📍 ${room.place}`);
-  lines.push(`👥 현재 참여: ${total}명${total ? ' (' + names.join(', ') + ')' : ''}`, '');
-  if (best.length) {
+  lines.push(`👥 현재 참여: ${N}명${N ? ' (' + c.names.join(', ') + ')' : ''}`);
+  const cond = [];
+  if (c.min) cond.push(`${c.min}명 이상`);
+  if (c.must.length) cond.push(`${c.must.join(', ')} 필참`);
+  if (cond.length) lines.push(`✅ 조건: ${cond.join(' · ')}`);
+  lines.push('');
+  if (c.top.length) {
     lines.push('🏆 가장 많이 겹치는 날짜 TOP 3');
-    best.forEach((d, i) => lines.push(`${medals[i]} ${label(d)} - ${map[d].length}/${total}명 (${map[d].join(', ')})`));
+    c.top.forEach((x, i) => {
+      const who = x.y.concat(x.m.map(n => n + '(애매)')).join(', ');
+      lines.push(`${medals[i]} ${label(x.d)} - ${x.y.length}/${N}명${x.m.length ? ' +애매' + x.m.length : ''} (${who})`);
+    });
+  } else if (c.live.some(x => x.avail.length)) {
+    lines.push('🏆 조건을 채우는 날이 아직 없어요');
   } else lines.push('🗓 아직 찍은 날짜가 없어요. 첫 번째로 찍어 줘!');
+  const ins = insights(c);
+  const plain = h => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const pick = ins.filter(x => x.tag !== 'wait').slice(0, 2);
+  if (pick.length) { lines.push(''); pick.forEach(x => lines.push('🔍 ' + plain(x.html))); }
+  const wait = ins.find(x => x.tag === 'wait');
+  if (wait) lines.push('⏳ ' + plain(wait.html));
   lines.push('', `👉 바로 참여하기: ${roomUrl(room.code)}`, `🔑 초대 코드: ${room.code}`, '아직 안 찍은 친구들도 얼른 찍어줘! 🙌');
   return lines.join('\n');
 }
@@ -494,7 +690,7 @@ $('shareBtn').onclick = async () => {
 
 // ───────────────── 자동 새로고침 ─────────────────
 async function refresh(manual) {
-  if (!room) return;
+  if (!room || document.querySelector('.sheet-bg')) return;
   try {
     const res = await api.get(room.code);
     if (res.ok) { room = res.room; if (!dirty) syncMine(); render(); if (manual) toast('새로고침했어요'); }

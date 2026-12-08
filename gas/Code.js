@@ -33,6 +33,7 @@ function handle_(p) {
       case 'create': return out_(withLock_(() => create_(p)));
       case 'vote': return out_(withLock_(() => vote_(p)));
       case 'leave': return out_(withLock_(() => leave_(p)));
+      case 'rules': return out_(withLock_(() => rules_(p)));
       case 'ping': return out_({ ok: true });
     }
     return out_({ ok: false, error: 'unknown action' });
@@ -94,7 +95,8 @@ function create_(p) {
   }
   if (!code) throw new Error('코드를 만들지 못했어요. 다시 시도해 주세요.');
 
-  const room = { code: code, title: title, place: place, start: start, end: end, created: Date.now(), people: [] };
+  const min = Math.max(0, Math.min(MAX_PEOPLE, parseInt(p.min, 10) || 0));
+  const room = { code: code, title: title, place: place, start: start, end: end, created: Date.now(), rules: { must: [], min: min }, people: [] };
   save_(room);
   return { ok: true, room: room };
 }
@@ -104,21 +106,17 @@ function vote_(p) {
   if (!room) throw new Error('없는 초대 코드예요.');
   const name = text_(p.name, 20);
   if (!name) throw new Error('이름을 적어 주세요.');
-  const dates = Array.isArray(p.dates) ? p.dates : [];
-  const clean = [];
-  dates.forEach(d => {
-    d = String(d);
-    if (isDate_(d) && d >= room.start && d <= room.end && clean.indexOf(d) < 0) clean.push(d);
-  });
-  clean.sort();
+  const clean = cleanDates_(room, p.dates);
+  const maybe = cleanDates_(room, p.maybe).filter(d => clean.indexOf(d) < 0);
 
   const prev = room.people.filter(x => x.name === name)[0];
   if (prev) {
     prev.dates = clean;
+    prev.maybe = maybe;
     prev.at = Date.now();
   } else {
     if (room.people.length >= MAX_PEOPLE) throw new Error('참여 인원이 가득 찼어요.');
-    room.people.push({ name: name, dates: clean, at: Date.now() });
+    room.people.push({ name: name, dates: clean, maybe: maybe, at: Date.now() });
   }
   save_(room);
   return { ok: true, room: room };
@@ -129,6 +127,28 @@ function leave_(p) {
   if (!room) throw new Error('없는 초대 코드예요.');
   const name = text_(p.name, 20);
   room.people = room.people.filter(x => x.name !== name);
+  save_(room);
+  return { ok: true, room: room };
+}
+
+function cleanDates_(room, arr) {
+  const outArr = [];
+  (Array.isArray(arr) ? arr : []).forEach(d => {
+    d = String(d);
+    if (isDate_(d) && d >= room.start && d <= room.end && outArr.indexOf(d) < 0) outArr.push(d);
+  });
+  return outArr.sort();
+}
+
+function rules_(p) {
+  const room = load_(code_(p.room));
+  if (!room) throw new Error('없는 초대 코드예요.');
+  const must = [];
+  (Array.isArray(p.must) ? p.must : []).slice(0, 10).forEach(n => {
+    n = text_(n, 20);
+    if (n && must.indexOf(n) < 0) must.push(n);
+  });
+  room.rules = { must: must, min: Math.max(0, Math.min(MAX_PEOPLE, parseInt(p.min, 10) || 0)) };
   save_(room);
   return { ok: true, room: room };
 }
