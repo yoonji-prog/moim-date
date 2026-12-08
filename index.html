@@ -167,9 +167,26 @@
   .file input { display: none; }
 
   /* 중간 지점 */
-  .station-row { display: flex; gap: 8px; margin-top: 12px; }
-  .station-row .in { flex: 1; min-width: 0; }
-  .station-row .btn { width: auto; margin: 0; padding: 0 18px; }
+  .st-open { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 12px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-size: 16px; text-align: left; }
+  .st-open .ph { color: #a39d91; }
+  .st-open .chev { color: var(--sub); font-size: 13px; }
+  .lb { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; color: #fff; font-size: 11px; font-weight: 800; vertical-align: 1px; }
+  .picker .sheet { height: 86vh; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
+  .pk-top { flex: none; }
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 12px 0 10px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; padding: 8px 12px; border-radius: 99px; background: var(--heat0); font-size: 13px; font-weight: 700; }
+  .tabs button.on { color: #fff; }
+  .pk-body { flex: 1; overflow-y: auto; margin: 0 -20px; padding: 0 20px 20px; border-top: 1px solid var(--line); }
+  .pk-group { font-size: 12px; font-weight: 800; color: var(--sub); margin: 14px 0 6px; }
+  .pk-list { display: flex; flex-direction: column; }
+  .pk-item { display: flex; align-items: center; gap: 10px; padding: 11px 4px; background: none; font-size: 15px; text-align: left; border-bottom: 1px solid #f1ede5; }
+  .pk-item .dots { display: flex; gap: 3px; margin-left: auto; }
+  .pk-item.cur { font-weight: 800; }
+  .line-rail { position: relative; padding-left: 26px; }
+  .line-rail::before { content: ""; position: absolute; left: 9px; top: 18px; bottom: 18px; width: 4px; border-radius: 2px; background: var(--rail, #ccc); }
+  .line-rail .pk-item::before { content: ""; position: absolute; left: 5px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid var(--rail, #ccc); box-sizing: border-box; }
+  .line-rail .pk-item.xfer::before { width: 14px; height: 14px; left: 4px; border-color: var(--ink); }
   .hub { padding: 13px 0; border-top: 1px solid var(--line); }
   .hub:first-child { border-top: 0; }
   .hub-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -289,11 +306,7 @@
     <div class="card">
       <h2>🚇 어디서 만날까?</h2>
       <p class="hint">각자 출발역을 적으면 모두에게 공평한 만남 장소를 추천해요. 적은 역은 참여자 모두에게 보여요.</p>
-      <div class="station-row">
-        <input class="in" id="myStation" list="stList" maxlength="20" placeholder="내 출발역 (예: 잠실)">
-        <button class="btn" id="stationSave">저장</button>
-      </div>
-      <datalist id="stList"></datalist>
+      <button class="st-open" id="stOpen"><span id="stLabel"><span class="ph">내 출발역 고르기</span></span><span class="chev">호선별 · ㄱㄴㄷ ›</span></button>
       <div id="mid" style="margin-top:8px"></div>
     </div>
 
@@ -1004,9 +1017,9 @@ function midResult() {
   return { ppl, hubs: hubs.slice(0, 3), current };
 }
 function renderMid() {
-  if (!$('stList').options.length) $('stList').innerHTML = [...STATIONS.keys()].map(n => `<option value="${esc(n)}">`).join('');
   const me = room.people.find(p => p.name === myName);
-  if (document.activeElement !== $('myStation')) $('myStation').value = me && me.from ? me.from : '';
+  const cur = me && me.from && findStation(me.from);
+  $('stLabel').innerHTML = cur ? `${lineBadges(cur)} <b>${esc(cur)}</b>` : '<span class="ph">내 출발역 고르기</span>';
   const r = midResult();
   const listed = r.ppl.map(p => `${esc(p.name)} <b>${esc(p.st)}</b>`).join(' · ');
   if (!r.hubs.length) {
@@ -1023,20 +1036,75 @@ function renderMid() {
   html += `<p class="note">출발역: ${listed}<br>직선거리로 어림한 시간이라 실제와 10~20분 차이 날 수 있어요. 1~9호선 위주 데이터예요.</p>`;
   $('mid').innerHTML = html;
 }
-$('stationSave').onclick = async () => {
+// 노선별 역 순서(데이터 순서 그대로) · 노선 색
+const LINES = new Map('1:소요산,동두천,보산,동두천중앙,지행,덕정,덕계,양주,녹양,가능,의정부,회룡,망월사,도봉산,도봉,방학,창동,녹천,월계,광운대,석계,신이문,외대앞,회기,청량리,제기동,신설동,동묘앞,동대문,종로5가,종로3가,종각,시청,서울역,남영,용산,노량진,대방,신길,영등포,신도림,구로,구일,개봉,오류동,온수,역곡,소사,부천,중동,송내,부개,부평,백운,동암,간석,주안,도화,제물포,도원,동인천,인천,가산디지털단지,독산,금천구청,광명,석수,관악,안양,명학,금정,군포,당정,의왕,성균관대,화서,수원,세류,병점,서동탄,세마,오산대,오산,진위,송탄,서정리,지제,평택,성환,직산,두정,천안,봉명,쌍용(나사렛대),아산,배방,온양온천,신창;2:시청,을지로입구,을지로3가,을지로4가,동대문역사문화공원,신당,상왕십리,왕십리,한양대,뚝섬,성수,용답,신답,용두,신설동,건대입구,구의,강변,잠실나루,잠실,신천,종합운동장,삼성,선릉,역삼,강남,교대,서초,방배,사당,낙성대,서울대입구,봉천,신림,신대방,구로디지털단지,대림,신도림,도림천,양천구청,신정네거리,까치산,문래,영등포구청,당산,합정,홍대입구,신촌,이대,아현,충정로;3:원흥,대화,주엽,정발산,마두,백석,대곡,화정,원당,삼송,지축,구파발,연신내,불광,녹번,홍제,무악재,독립문,경복궁,안국,종로3가,을지로3가,충무로,동대입구,약수,금호,옥수,압구정,신사,잠원,고속터미널,교대,남부터미널,양재,매봉,도곡,대치,학여울,대청,일원,수서,가락시장,경찰병원,오금;4:당고개,상계,노원,창동,쌍문,수유,미아,미아사거리,길음,성신여대입구,한성대입구,혜화,동대문,동대문역사문화공원,충무로,명동,회현,서울역,숙대입구,삼각지,신용산,이촌,동작,총신대입구(이수),사당,남태령,선바위,경마공원,대공원,과천,정부과천청사,인덕원,평촌,범계,금정,산본,수리산,대야미,반월,상록수,한대앞,중앙,고잔,초지,안산,신길온천,정왕,오이도;5:방화,개화산,김포공항,송정,마곡,발산,우장산,화곡,까치산,신정,목동,오목교,양평,영등포구청,영등포시장,신길,여의도,여의나루,마포,공덕,애오개,충정로,서대문,광화문,종로3가,을지로4가,동대문역사문화공원,청구,신금호,행당,왕십리,마장,답십리,장한평,군자,아차산,광나루,천호,강동,길동,굽은다리,명일,고덕,상일동,둔촌동,올림픽공원,방이,오금,개롱,거여,마천;6:응암,역촌,불광,독바위,연신내,구산,새절,증산,디지털미디어시티,월드컵경기장,마포구청,망원,합정,상수,광흥창,대흥,공덕,효창공원앞,삼각지,녹사평,이태원,한강진,버티고개,약수,청구,신당,동묘앞,창신,보문,안암,고려대,월곡,상월곡,돌곶이,석계,태릉입구,화랑대,봉화산;7:장암,도봉산,수락산,마들,노원,중계,하계,공릉,태릉입구,먹골,중화,상봉,면목,사가정,용마산,중곡,군자,어린이대공원,건대입구,뚝섬유원지,청담,강남구청,학동,논현,반포,고속터미널,내방,총신대입구(이수),남성,숭실대입구,상도,장승배기,신대방삼거리,보라매,신풍,대림,남구로,가산디지털단지,철산,광명사거리,천왕,온수,까치울,부천종합운동장,춘의,신중동,부천시청,상동,삼산체육관,굴포천,부평구청;8:암사,천호,강동구청,몽촌토성,잠실,석촌,송파,가락시장,문정,장지,복정,산성,남한산성입구,단대오거리,신흥,수진,모란;9:개화,김포공항,공항시장,신방화,마곡나루,양천향교,가양,증미,등촌,염창,신목동,선유도,당산,국회의사당,여의도,샛강,노량진,노들,흑석,동작,구반포,신반포,고속터미널,사평,신논현,언주,선정릉,삼성중앙,봉은사,종합운동장;B:광교,미금,정자,수내,서현,야탑,판교'.split(';').map(x => { const [k, v] = x.split(':'); return [k, v.split(',')]; }));
+const LINE_META = { 1: ['1', '#0052A4'], 2: ['2', '#00A84D'], 3: ['3', '#EF7C1C'], 4: ['4', '#00A5DE'], 5: ['5', '#996CAC'], 6: ['6', '#CD7C2F'], 7: ['7', '#747F00'], 8: ['8', '#E6186C'], 9: ['9', '#BDB092'], B: ['분당', '#F5A200'] };
+const STATION_LINES = new Map();
+LINES.forEach((arr, k) => arr.forEach(n => { if (!STATION_LINES.has(n)) STATION_LINES.set(n, []); STATION_LINES.get(n).push(k); }));
+const lineBadges = n => (STATION_LINES.get(n) || []).map(k => `<span class="lb" style="background:${LINE_META[k][1]}">${LINE_META[k][0]}</span>`).join(' ');
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const SINGLE = { 'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ' };
+function chosung(str) {
+  return [...str].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join('');
+}
+function initial(n) { const c = chosung(n[0]); return SINGLE[c] || (CHO.includes(c) ? c : '#'); }
+
+async function saveStation(st) {
   if (!myName) return askName();
-  const raw = $('myStation').value.trim();
-  const st = raw ? findStation(raw) : '';
-  if (raw && !st) return toast('역 이름을 목록에서 골라 주세요 (1~9호선)');
-  $('stationSave').disabled = true;
   try {
     const res = await api.post({ action: 'from', room: room.code, name: myName, station: st });
     if (!res.ok) throw new Error(res.error);
     room = res.room; if (!dirty) syncMine(); render(); toast(st ? `출발역을 ${st}(으)로 저장했어요` : '출발역을 지웠어요');
   } catch (e) { toast(e.message || '저장하지 못했어요'); }
-  $('stationSave').disabled = false;
+}
+
+$('stOpen').onclick = () => {
+  if (!myName) return askName();
+  const me = room.people.find(p => p.name === myName);
+  const cur = me && me.from && findStation(me.from);
+  let tab = cur ? (STATION_LINES.get(cur) || ['abc'])[0] : 'abc';
+  const bg = sheet(`<div class="pk-top">
+      <h2>출발역 고르기</h2>
+      <input class="in" id="pkQ" placeholder="역 이름 검색 (초성도 돼요: ㄱㄴ → 강남)" style="margin-top:12px" autocomplete="off">
+      <div class="tabs" id="pkTabs">
+        <button data-t="abc">ㄱㄴㄷ</button>
+        ${[...LINES.keys()].map(k => `<button data-t="${k}">${LINE_META[k][0]}${k === 'B' ? '' : '호선'}</button>`).join('')}
+      </div>
+    </div>
+    <div class="pk-body" id="pkBody"></div>
+    ${cur ? '<button class="linkbtn" id="pkClear" style="margin:12px auto 4px;display:block">출발역 지우기</button>' : ''}`);
+  bg.classList.add('picker');
+  const body = bg.querySelector('#pkBody'), q = bg.querySelector('#pkQ');
+  const item = (n, xfer) => `<button class="pk-item ${n === cur ? 'cur' : ''} ${xfer ? 'xfer' : ''}" data-s="${esc(n)}"><span>${esc(n)}${n === cur ? ' ✓' : ''}</span><span class="dots">${lineBadges(n)}</span></button>`;
+  const paint = () => {
+    bg.querySelectorAll('#pkTabs button').forEach(b => {
+      const on = b.dataset.t === tab && !q.value.trim();
+      b.classList.toggle('on', on);
+      b.style.background = on ? (tab === 'abc' ? 'var(--ink)' : LINE_META[tab][1]) : '';
+    });
+    const query = q.value.replace(/\s/g, '');
+    if (query) {
+      const isCho = /^[ㄱ-ㅎ]+$/.test(query);
+      const hits = [...STATIONS.keys()].filter(n => isCho ? chosung(n).startsWith(query) || chosung(n).includes(query) : n.includes(query.replace(/역$/, '')))
+        .sort((a, b) => (a.startsWith(query) ? 0 : 1) - (b.startsWith(query) ? 0 : 1) || a.localeCompare(b, 'ko'));
+      body.innerHTML = hits.length ? `<div class="pk-list">${hits.slice(0, 80).map(n => item(n)).join('')}</div>` : '<p class="empty" style="padding-top:16px">찾는 역이 없어요. 1~9호선과 분당 일부 역만 있어요.</p>';
+    } else if (tab === 'abc') {
+      const groups = {};
+      [...STATIONS.keys()].sort((a, b) => a.localeCompare(b, 'ko')).forEach(n => (groups[initial(n)] = groups[initial(n)] || []).push(n));
+      body.innerHTML = Object.keys(groups).map(g => `<div class="pk-group">${g}</div><div class="pk-list">${groups[g].map(n => item(n)).join('')}</div>`).join('');
+    } else {
+      body.innerHTML = `<div class="pk-list line-rail" style="--rail:${LINE_META[tab][1]}">${LINES.get(tab).map(n => item(n, (STATION_LINES.get(n) || []).length > 1)).join('')}</div>`
+        + (tab === 'B' ? '<p class="note">분당·신분당선은 주요역 일부만 있어요.</p>' : '');
+    }
+  };
+  paint();
+  const curEl = body.querySelector('.pk-item.cur'); if (curEl) curEl.scrollIntoView({ block: 'center' });
+  bg.querySelector('#pkTabs').onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (!t) return; tab = t; q.value = ''; paint(); body.scrollTop = 0; };
+  q.oninput = paint;
+  body.onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; bg.remove(); saveStation(b.dataset.s); };
+  const clr = bg.querySelector('#pkClear'); if (clr) clr.onclick = () => { bg.remove(); saveStation(''); };
+  bg.onclick = e => { if (e.target === bg) bg.remove(); };
 };
-$('myStation').onkeydown = e => { if (e.key === 'Enter') $('stationSave').click(); };
 
 // ───────────────── 공유 문구 ─────────────────
 function shareText() {
