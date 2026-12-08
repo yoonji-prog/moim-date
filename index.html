@@ -201,6 +201,32 @@
   .hub-h span { font-size: 12px; color: var(--sub); white-space: nowrap; }
   .hub-r { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--sub); margin-top: 6px; }
   .hub-r .far { color: #c2410c; font-weight: 700; }
+  .who-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; font-size: 13px; color: var(--sub); }
+  .who-head b { color: var(--ink); }
+  .who-list { margin-top: 6px; border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .who-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+  .who-row:first-child { border-top: 0; }
+  .who-row .nm { width: 64px; flex: none; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who-row .stn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .who-row .ph { color: #a39d91; font-size: 13px; }
+  .who-row.self { background: #fbf9f4; }
+  .who-row .chg { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: #fff; flex: none; }
+  .hub-tabs { display: flex; gap: 6px; margin-top: 16px; overflow-x: auto; scrollbar-width: none; }
+  .hub-tabs::-webkit-scrollbar { display: none; }
+  .hub-tabs button { flex: none; padding: 9px 12px; border-radius: 12px; background: var(--heat0); font-size: 13px; font-weight: 700; text-align: left; line-height: 1.3; }
+  .hub-tabs button small { display: block; font-weight: 500; font-size: 11px; opacity: .75; }
+  .hub-tabs button.on { background: var(--ink); color: #fff; }
+  .map { margin-top: 10px; background: #f8f6f1; border-radius: 12px; overflow: hidden; }
+  .map svg { display: block; width: 100%; height: auto; }
+  .tbars { margin-top: 10px; }
+  .tbar { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; }
+  .tbar .nm { width: 64px; flex: none; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tbar .from { width: 92px; flex: none; color: var(--sub); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tbar .tb { flex: 1; height: 10px; background: var(--heat0); border-radius: 5px; overflow: hidden; }
+  .tbar .tb i { display: block; height: 100%; background: #ffb08f; border-radius: 5px; }
+  .tbar .mn { width: 44px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tbar.far .tb i { background: #e8590c; }
+  .tbar.far .mn { color: #c2410c; }
   .note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.5; }
   .foot { text-align: center; color: var(--sub); font-size: 12px; margin-top: 28px; line-height: 1.6; }
 </style>
@@ -314,7 +340,7 @@
 
     <div class="card">
       <h2>🚇 어디서 만날까?</h2>
-      <p class="hint">각자 출발역을 적으면 모두에게 공평한 만남 장소를 추천해요. 적은 역은 참여자 모두에게 보여요.</p>
+      <p class="hint">각자 출발역을 적으면 모두에게 공평한 만남 장소를 추천해요. 적은 역은 참여자 모두에게 보여요.<br>집 근처 대신 자주 타는 역을 적어도 돼요.</p>
       <button class="st-open" id="stOpen"><span id="stLabel"><span class="ph">내 출발역 고르기</span></span><span class="chev">호선별 · ㄱㄴㄷ ›</span></button>
       <div id="mid" style="margin-top:8px"></div>
     </div>
@@ -1051,26 +1077,89 @@ function midResult() {
   }
   return { ppl, hubs: hubs.slice(0, 3), current };
 }
+let midSel = 0;
 function renderMid() {
   const me = room.people.find(p => p.name === myName);
   const cur = me && me.from && findStation(me.from);
   $('stLabel').innerHTML = cur ? `${lineBadges(cur)} <b>${esc(cur)}</b>` : '<span class="ph">내 출발역 고르기</span>';
+  $('stOpen').classList.toggle('hidden', !!cur);
   const r = midResult();
-  const listed = r.ppl.map(p => `${esc(p.name)} <b>${esc(p.st)}</b>`).join(' · ');
-  if (!r.hubs.length) {
-    $('mid').innerHTML = `<p class="empty">${r.ppl.length ? listed + '<br>' : ''}2명 이상 출발역을 적으면 추천이 나와요. (지금 ${r.ppl.length}명)</p>`;
-    return;
+  const stationOf = n => { const p = room.people.find(x => x.name === n); return p && p.from ? findStation(p.from) : null; };
+
+  // ① 출발역 명단
+  const names = room.people.map(p => p.name);
+  if (myName && !names.includes(myName)) names.push(myName);
+  const order = names.slice().sort((a, b) => (b === myName) - (a === myName) || (!!stationOf(b)) - (!!stationOf(a)));
+  let html = `<div class="who-head"><span>출발역 <b>${r.ppl.length}</b>/${names.length || 0}명 적음</span>${r.ppl.length < 2 ? '<span>2명부터 추천해요</span>' : ''}</div>`;
+  if (names.length) {
+    html += `<div class="who-list">${order.map(n => {
+      const st = stationOf(n), self = n === myName;
+      return `<div class="who-row ${self ? 'self' : ''}"><span class="nm">${esc(n)}${self ? ' <span style="color:var(--sub);font-weight:500">(나)</span>' : ''}</span>
+        <span class="stn">${st ? `${lineBadges(st)} <b>${esc(st)}</b>` : '<span class="ph">아직 안 적었어요</span>'}</span>
+        ${self && st ? '<button class="chg" data-pick>변경</button>' : ''}</div>`;
+    }).join('')}</div>`;
   }
-  const medals = ['🥇', '🥈', '🥉'];
-  let html = r.hubs.map((h, i) => {
-    const far = Math.max(...h.times.map(t => t.min));
-    return `<div class="hub"><div class="hub-h"><b>${medals[i]} ${esc(h.name)}</b><span>최대 약 ${h.max}분 · 평균 ${h.avg}분</span></div>
-      <div class="hub-r">${h.times.slice().sort((a, b) => b.min - a.min).map(t => `<span class="${t.min === far && h.times.length > 2 ? 'far' : ''}">${esc(t.name)}(${esc(t.st)}) ${t.min ? t.min + '분' : '바로 앞'}</span>`).join('')}</div></div>`;
-  }).join('');
-  if (r.current) html += `<p class="note">📍 지금 장소 <b>${esc(r.current.name)}</b> 기준: 최대 약 ${r.current.max}분 (가장 먼 사람 ${esc(r.current.far.name)})</p>`;
-  html += `<p class="note">출발역: ${listed}<br>직선거리로 어림한 시간이라 실제와 10~20분 차이 날 수 있어요. 1~9호선 위주 데이터예요.</p>`;
+
+  // ② 추천 장소 탭 + 지도 + ③ 시간 막대
+  if (r.hubs.length) {
+    if (midSel >= r.hubs.length) midSel = 0;
+    const medals = ['🥇', '🥈', '🥉'];
+    html += `<div class="hub-tabs">${r.hubs.map((h, i) => `<button data-hub="${i}" class="${i === midSel ? 'on' : ''}">${medals[i]} ${esc(h.name)}<small>최대 약 ${h.max}분 · 평균 ${h.avg}분</small></button>`).join('')}</div>`;
+    const h = r.hubs[midSel];
+    html += `<div class="map">${midMap(r, h)}</div>`;
+    const far = Math.max(...h.times.map(t => t.min)), scale = Math.max(far, 30);
+    html += `<div class="tbars">${h.times.slice().sort((a, b) => b.min - a.min).map(t => `<div class="tbar ${t.min === far && h.times.length > 1 && far > Math.min(...h.times.map(x => x.min)) ? 'far' : ''}">
+      <span class="nm">${esc(t.name)}</span><span class="from">${esc(t.st)} →</span><span class="tb"><i style="width:${Math.max(4, t.min / scale * 100)}%"></i></span><span class="mn">${t.min ? t.min + '분' : '도착'}</span></div>`).join('')}</div>`;
+    if (r.current) html += `<p class="note">📍 지금 장소 <b>${esc(r.current.name)}</b> 기준이면 최대 약 ${r.current.max}분이에요 (가장 먼 사람 ${esc(r.current.far.name)}).</p>`;
+    html += `<p class="note">직선거리로 어림한 시간이라 실제와 10~20분 차이 날 수 있어요. 1~9호선 위주 데이터예요.</p>`;
+  }
   $('mid').innerHTML = html;
 }
+
+// 간이 지도: 위경도를 km 평면으로 바꿔 상자에 맞춘다. 배경 점 = 주변 지하철역.
+function midMap(r, hub) {
+  const W = 340, H = 240, PAD = 34;
+  const toXY = ([lat, lng]) => [lng * 88.2, -lat * 111];
+  const pts = r.ppl.map(p => toXY(STATIONS.get(p.st))).concat(r.hubs.map(h => toXY(STATIONS.get(h.name))));
+  let x0 = Math.min(...pts.map(p => p[0])), x1 = Math.max(...pts.map(p => p[0]));
+  let y0 = Math.min(...pts.map(p => p[1])), y1 = Math.max(...pts.map(p => p[1]));
+  const minSpan = 6; // km
+  if (x1 - x0 < minSpan) { const c = (x0 + x1) / 2; x0 = c - minSpan / 2; x1 = c + minSpan / 2; }
+  if (y1 - y0 < minSpan * H / W) { const c = (y0 + y1) / 2; y0 = c - minSpan * H / W / 2; y1 = c + minSpan * H / W / 2; }
+  const k = Math.min((W - PAD * 2) / (x1 - x0), (H - PAD * 2) / (y1 - y0));
+  const ox = (W - (x1 - x0) * k) / 2, oy = (H - (y1 - y0) * k) / 2;
+  const P = ll => { const [x, y] = toXY(ll); return [ox + (x - x0) * k, oy + (y - y0) * k]; };
+  const inBox = ([x, y]) => x > -5 && x < W + 5 && y > -5 && y < H + 5;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="출발역과 추천 장소 지도">`;
+  STATIONS.forEach(ll => { const q = P(ll); if (inBox(q)) svg += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="1.6" fill="#d8d2c6"/>`; });
+  const hp = P(STATIONS.get(hub.name));
+  // 사람 → 추천 장소 점선
+  const groups = new Map();
+  r.ppl.forEach(p => { if (!groups.has(p.st)) groups.set(p.st, []); groups.get(p.st).push(p.name); });
+  groups.forEach((ns, st) => { const q = P(STATIONS.get(st)); svg += `<line x1="${q[0]}" y1="${q[1]}" x2="${hp[0]}" y2="${hp[1]}" stroke="#1d1b16" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="4 4"/>`; });
+  // 다른 추천 후보
+  r.hubs.forEach((h, i) => { if (h === hub) return; const q = P(STATIONS.get(h.name));
+    svg += `<g data-hub="${i}" style="cursor:pointer"><circle cx="${q[0]}" cy="${q[1]}" r="7" fill="#fff" stroke="#1d1b16" stroke-width="1.5"/><text x="${q[0]}" y="${q[1] + 3.5}" font-size="9" font-weight="800" text-anchor="middle">${i + 1}</text></g>`; });
+  // 사람 점
+  groups.forEach((ns, st) => {
+    const q = P(STATIONS.get(st)), line = (STATION_LINES.get(st) || ['1'])[0], col = LINE_META[line][1];
+    const lbl = esc(ns.length > 2 ? ns.slice(0, 2).join('·') + ' 외' + (ns.length - 2) : ns.join('·'));
+    const ty = q[1] < 30 ? q[1] + 20 : q[1] - 11;
+    svg += `<circle cx="${q[0]}" cy="${q[1]}" r="6.5" fill="${col}" stroke="#fff" stroke-width="2"/>`
+      + `<text x="${q[0]}" y="${ty}" font-size="11" font-weight="700" text-anchor="middle" fill="#1d1b16" paint-order="stroke" stroke="#f8f6f1" stroke-width="3">${lbl}</text>`
+      + `<text x="${q[0]}" y="${ty + (q[1] < 30 ? 12 : -12)}" font-size="9.5" text-anchor="middle" fill="#6f6a60" paint-order="stroke" stroke="#f8f6f1" stroke-width="3">${esc(st)}</text>`;
+  });
+  // 선택한 추천 장소
+  const hy = hp[1] > H - 30 ? hp[1] - 16 : hp[1] + 24;
+  svg += `<circle cx="${hp[0]}" cy="${hp[1]}" r="11" fill="#ff6b3d" stroke="#fff" stroke-width="2.5"/><text x="${hp[0]}" y="${hp[1] + 4}" font-size="11" text-anchor="middle">★</text>`
+    + `<text x="${hp[0]}" y="${hy}" font-size="12.5" font-weight="800" text-anchor="middle" fill="#c2410c" paint-order="stroke" stroke="#f8f6f1" stroke-width="4">${esc(hub.name)}</text>`;
+  return svg + '</svg>';
+}
+$('mid').onclick = e => {
+  if (e.target.closest('[data-pick]')) return $('stOpen').click();
+  const h = e.target.closest('[data-hub]');
+  if (h) { midSel = +h.dataset.hub; renderMid(); }
+};
 // 노선별 역 순서(데이터 순서 그대로) · 노선 색
 const LINES = new Map('1:소요산,동두천,보산,동두천중앙,지행,덕정,덕계,양주,녹양,가능,의정부,회룡,망월사,도봉산,도봉,방학,창동,녹천,월계,광운대,석계,신이문,외대앞,회기,청량리,제기동,신설동,동묘앞,동대문,종로5가,종로3가,종각,시청,서울역,남영,용산,노량진,대방,신길,영등포,신도림,구로,구일,개봉,오류동,온수,역곡,소사,부천,중동,송내,부개,부평,백운,동암,간석,주안,도화,제물포,도원,동인천,인천,가산디지털단지,독산,금천구청,광명,석수,관악,안양,명학,금정,군포,당정,의왕,성균관대,화서,수원,세류,병점,서동탄,세마,오산대,오산,진위,송탄,서정리,지제,평택,성환,직산,두정,천안,봉명,쌍용(나사렛대),아산,배방,온양온천,신창;2:시청,을지로입구,을지로3가,을지로4가,동대문역사문화공원,신당,상왕십리,왕십리,한양대,뚝섬,성수,용답,신답,용두,신설동,건대입구,구의,강변,잠실나루,잠실,신천,종합운동장,삼성,선릉,역삼,강남,교대,서초,방배,사당,낙성대,서울대입구,봉천,신림,신대방,구로디지털단지,대림,신도림,도림천,양천구청,신정네거리,까치산,문래,영등포구청,당산,합정,홍대입구,신촌,이대,아현,충정로;3:원흥,대화,주엽,정발산,마두,백석,대곡,화정,원당,삼송,지축,구파발,연신내,불광,녹번,홍제,무악재,독립문,경복궁,안국,종로3가,을지로3가,충무로,동대입구,약수,금호,옥수,압구정,신사,잠원,고속터미널,교대,남부터미널,양재,매봉,도곡,대치,학여울,대청,일원,수서,가락시장,경찰병원,오금;4:당고개,상계,노원,창동,쌍문,수유,미아,미아사거리,길음,성신여대입구,한성대입구,혜화,동대문,동대문역사문화공원,충무로,명동,회현,서울역,숙대입구,삼각지,신용산,이촌,동작,총신대입구(이수),사당,남태령,선바위,경마공원,대공원,과천,정부과천청사,인덕원,평촌,범계,금정,산본,수리산,대야미,반월,상록수,한대앞,중앙,고잔,초지,안산,신길온천,정왕,오이도;5:방화,개화산,김포공항,송정,마곡,발산,우장산,화곡,까치산,신정,목동,오목교,양평,영등포구청,영등포시장,신길,여의도,여의나루,마포,공덕,애오개,충정로,서대문,광화문,종로3가,을지로4가,동대문역사문화공원,청구,신금호,행당,왕십리,마장,답십리,장한평,군자,아차산,광나루,천호,강동,길동,굽은다리,명일,고덕,상일동,둔촌동,올림픽공원,방이,오금,개롱,거여,마천;6:응암,역촌,불광,독바위,연신내,구산,새절,증산,디지털미디어시티,월드컵경기장,마포구청,망원,합정,상수,광흥창,대흥,공덕,효창공원앞,삼각지,녹사평,이태원,한강진,버티고개,약수,청구,신당,동묘앞,창신,보문,안암,고려대,월곡,상월곡,돌곶이,석계,태릉입구,화랑대,봉화산;7:장암,도봉산,수락산,마들,노원,중계,하계,공릉,태릉입구,먹골,중화,상봉,면목,사가정,용마산,중곡,군자,어린이대공원,건대입구,뚝섬유원지,청담,강남구청,학동,논현,반포,고속터미널,내방,총신대입구(이수),남성,숭실대입구,상도,장승배기,신대방삼거리,보라매,신풍,대림,남구로,가산디지털단지,철산,광명사거리,천왕,온수,까치울,부천종합운동장,춘의,신중동,부천시청,상동,삼산체육관,굴포천,부평구청;8:암사,천호,강동구청,몽촌토성,잠실,석촌,송파,가락시장,문정,장지,복정,산성,남한산성입구,단대오거리,신흥,수진,모란;9:개화,김포공항,공항시장,신방화,마곡나루,양천향교,가양,증미,등촌,염창,신목동,선유도,당산,국회의사당,여의도,샛강,노량진,노들,흑석,동작,구반포,신반포,고속터미널,사평,신논현,언주,선정릉,삼성중앙,봉은사,종합운동장;B:광교,미금,정자,수내,서현,야탑,판교'.split(';').map(x => { const [k, v] = x.split(':'); return [k, v.split(',')]; }));
 const LINE_META = { 1: ['1', '#0052A4'], 2: ['2', '#00A84D'], 3: ['3', '#EF7C1C'], 4: ['4', '#00A5DE'], 5: ['5', '#996CAC'], 6: ['6', '#CD7C2F'], 7: ['7', '#747F00'], 8: ['8', '#E6186C'], 9: ['9', '#BDB092'], B: ['분당', '#F5A200'] };
