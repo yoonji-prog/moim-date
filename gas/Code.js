@@ -34,6 +34,8 @@ function handle_(p) {
       case 'vote': return out_(withLock_(() => vote_(p)));
       case 'leave': return out_(withLock_(() => leave_(p)));
       case 'rules': return out_(withLock_(() => rules_(p)));
+      case 'from': return out_(withLock_(() => from_(p)));
+      case 'fix': return out_(withLock_(() => fix_(p)));
       case 'ping': return out_({ ok: true });
     }
     return out_({ ok: false, error: 'unknown action' });
@@ -138,6 +140,35 @@ function cleanDates_(room, arr) {
     if (isDate_(d) && d >= room.start && d <= room.end && outArr.indexOf(d) < 0) outArr.push(d);
   });
   return outArr.sort();
+}
+
+function from_(p) {
+  const room = load_(code_(p.room));
+  if (!room) throw new Error('없는 초대 코드예요.');
+  const name = text_(p.name, 20);
+  if (!name) throw new Error('이름을 적어 주세요.');
+  const station = text_(p.station, 20);
+  let me = room.people.filter(x => x.name === name)[0];
+  if (!me) {
+    if (room.people.length >= MAX_PEOPLE) throw new Error('참여 인원이 가득 찼어요.');
+    me = { name: name, dates: [], maybe: [], at: Date.now() };
+    room.people.push(me);
+  }
+  if (station) me.from = station; else delete me.from;
+  save_(room);
+  return { ok: true, room: room };
+}
+
+function fix_(p) {
+  const room = load_(code_(p.room));
+  if (!room) throw new Error('없는 초대 코드예요.');
+  const date = String(p.date || '');
+  if (!date) { delete room.fixed; save_(room); return { ok: true, room: room }; }
+  if (!isDate_(date) || date < room.start || date > room.end) throw new Error('후보 기간 안의 날짜를 골라 주세요.');
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.time || '')) ? String(p.time) : '';
+  room.fixed = { date: date, time: time, by: text_(p.name, 20) };
+  save_(room);
+  return { ok: true, room: room };
 }
 
 function rules_(p) {
