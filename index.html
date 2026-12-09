@@ -421,6 +421,11 @@ function rangeDays() {
 const $ = id => document.getElementById(id);
 let room = null, myName = '', mine = new Map(), dirty = false, timer = null; // mine: 날짜 → 'y'(가능) | 'm'(애매)
 const nameKey = code => 'moim-name:' + code;
+// 참여할 수 있는 이름을 정해 둔 방: 이 목록 밖의 이름으로는 응답할 수 없다.
+const FIXED_ROSTER = { 'MEET-2607': ['이찬주', '김지원', '박소하', '박희수', '배은비', '정의', '김한울', '이승호', '송호윤', '안준민', '이상혁', '이한주', '이현민', '현미정', '김희성', '이선우', '조윤지'] };
+const nk = n => String(n).replace(/\s+/g, '');
+function rosterOf() { return (room && (room.roster || FIXED_ROSTER[room.code])) || []; }
+function okName(n) { const r = rosterOf(); return !r.length || r.some(x => nk(x) === nk(n)); }
 const roomUrl = code => location.origin + location.pathname + '?room=' + code;
 
 function show(id) {
@@ -490,7 +495,7 @@ function enterRoom(r) {
   myName = localStorage.getItem(nameKey(r.code)) || '';
   syncMine();
   show('room'); render(); startPoll();
-  if (!myName) askName();
+  if (!myName || !okName(myName)) askName();
   else if (!room.people.some(p => p.name === myName)) askName(myName);
 }
 
@@ -674,7 +679,7 @@ function heatLegend(T) {
 // ───────────────── 날짜 고르기 ─────────────────
 $('cal').onclick = e => {
   const b = e.target.closest('button.day'); if (!b) return;
-  if (!myName) return askName();
+  if (!myName || !okName(myName)) return askName();
   const d = b.dataset.d, st = mine.get(d);
   if (!st) mine.set(d, 'y'); else if (st === 'y') mine.set(d, 'm'); else mine.delete(d);
   const why = blockedWhy(d);
@@ -684,7 +689,7 @@ $('cal').onclick = e => {
 
 $('quick').onclick = e => {
   const q = e.target.dataset && e.target.dataset.q; if (!q) return;
-  if (!myName) return askName();
+  if (!myName || !okName(myName)) return askName();
   const today = todayStr();
   if (q === 'clear') {
     if (!mine.size) return;
@@ -703,7 +708,7 @@ $('quick').onclick = e => {
 };
 
 $('saveBtn').onclick = async () => {
-  if (!myName) return askName();
+  if (!myName || !okName(myName)) return askName();
   $('saveBtn').disabled = true; $('saveBtn').textContent = '저장 중…';
   const dates = [], maybe = [];
   mine.forEach((v, d) => (v === 'y' ? dates : maybe).push(d));
@@ -732,27 +737,36 @@ function sheet(inner) {
 
 $('renameBtn').onclick = () => askName();
 function askName(lost) {
-  const others = room.people.map(p => p.name);
-  const bg = sheet(`<h2>이름을 알려 주세요</h2>
-    ${lost ? `<p class="hint" style="margin-top:6px;color:#c2410c">이 기기에 기억된 이름 <b>${esc(lost)}</b>(으)로 저장된 응답이 이 방에 없어요. 이름이 바뀌었다면 아래에서 내 이름을 눌러 주세요.</p>` : ''}
-    <p class="hint" style="margin-top:6px">친구들이 알아볼 수 있는 이름이면 돼요. 이미 찍었다면 아래에서 내 이름을 눌러 이어서 고쳐요.</p>
-    ${others.length ? `<div class="pick">${others.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
-    <input class="in" id="nameIn" maxlength="20" placeholder="이름을 입력하세요" style="margin-top:14px" value="${esc(myName)}">
-    <button class="btn accent" id="nameOk">확인</button>`);
+  const roster = rosterOf();
+  const others = roster.length ? roster : room.people.map(p => p.name);
+  const joined = n => room.people.some(p => nk(p.name) === nk(n));
+  const bg = sheet(`<h2>${roster.length ? '내 이름을 골라 주세요' : '이름을 알려 주세요'}</h2>
+    ${lost && okName(lost) ? `<p class="hint" style="margin-top:6px;color:#c2410c">이 기기에 기억된 이름 <b>${esc(lost)}</b>(으)로 저장된 응답이 이 방에 없어요. 이름이 바뀌었다면 아래에서 내 이름을 눌러 주세요.</p>` : ''}
+    ${myName && !okName(myName) ? `<p class="hint" style="margin-top:6px;color:#c2410c"><b>${esc(myName)}</b>은(는) 이 모임에 등록된 이름이 아니에요. 아래에서 내 이름을 골라 주세요.</p>` : ''}
+    <p class="hint" style="margin-top:6px">${roster.length ? '🔐 이 모임은 <b>정해진 이름만</b> 참여할 수 있어요. 내 이름이 없으면 방장에게 말해 주세요.' : '친구들이 알아볼 수 있는 이름이면 돼요. 이미 찍었다면 아래에서 내 이름을 눌러 이어서 고쳐요.'}</p>
+    ${others.length ? `<div class="pick">${others.map(n => `<button data-n="${esc(n)}">${esc(n)}${roster.length && joined(n) ? ' <small style="opacity:.6">응답함</small>' : ''}</button>`).join('')}</div>` : ''}
+    ${roster.length ? '' : `<input class="in" id="nameIn" maxlength="20" placeholder="이름을 입력하세요" style="margin-top:14px" value="${esc(myName)}">
+    <button class="btn accent" id="nameOk">확인</button>`}`);
   const input = bg.querySelector('#nameIn');
-  setTimeout(() => input.focus(), 50);
+  if (input) setTimeout(() => input.focus(), 50);
   const done = n => {
     n = (n || '').trim().slice(0, 20);
-    if (!n) return input.focus();
-    const keepPicks = !room.people.some(p => p.name === n) && mine.size; // 새 이름이면 지금 고른 날짜 유지
+    if (!n) return input && input.focus();
+    if (!okName(n)) return alert('이 모임에 등록된 이름이 아니에요. 목록에서 내 이름을 골라 주세요.');
+    if (roster.length) n = roster.find(x => nk(x) === nk(n));
+    const ex = room.people.find(p => nk(p.name) === nk(n));
+    if (ex) n = ex.name;
+    const keepPicks = !ex && mine.size; // 새 이름이면 지금 고른 날짜 유지
     myName = n; localStorage.setItem(nameKey(room.code), n);
     if (!keepPicks) { syncMine(); dirty = false; } else dirty = true;
     bg.remove(); render();
   };
-  bg.querySelector('#nameOk').onclick = () => done(input.value);
-  input.onkeydown = e => { if (e.key === 'Enter') done(input.value); };
+  if (input) {
+    bg.querySelector('#nameOk').onclick = () => done(input.value);
+    input.onkeydown = e => { if (e.key === 'Enter') done(input.value); };
+  }
   bg.querySelectorAll('[data-n]').forEach(b => b.onclick = () => done(b.dataset.n));
-  bg.onclick = e => { if (e.target === bg && myName) bg.remove(); };
+  bg.onclick = e => { if (e.target === bg && myName && okName(myName)) bg.remove(); };
 }
 
 $('rulesBtn').onclick = () => {
@@ -1226,7 +1240,7 @@ function chosung(str) {
 function initial(n) { const c = chosung(n[0]); return SINGLE[c] || (CHO.includes(c) ? c : '#'); }
 
 async function saveStation(st) {
-  if (!myName) return askName();
+  if (!myName || !okName(myName)) return askName();
   try {
     const res = await api.post({ action: 'from', room: room.code, name: myName, station: st });
     if (!res.ok) throw new Error(res.error);
@@ -1235,7 +1249,7 @@ async function saveStation(st) {
 }
 
 $('stOpen').onclick = () => {
-  if (!myName) return askName();
+  if (!myName || !okName(myName)) return askName();
   const me = room.people.find(p => p.name === myName);
   const cur = me && me.from && findStation(me.from);
   let tab = cur ? (STATION_LINES.get(cur) || ['abc'])[0] : 'abc';
